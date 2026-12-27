@@ -7,7 +7,8 @@
 #    update.json, notes from CHANGELOG.md. gh uploads the files to a draft and publishes it once
 #    they are all there: update.json is never online without the zip it names.
 # 2. Checks online that the latest release serves this update.json, and its zip with the right
-#    checksum, at the addresses the Mac app asks.
+#    checksum, at the addresses the Mac app asks. It waits for GitHub, which takes a minute or two
+#    to send releases/latest/ to a new release.
 #
 # From then on the Mac apps find the version (releases/latest/download/update.json), and Obtainium
 # finds the APK. A version is published once: the apps check a file by its checksum, so a file
@@ -52,8 +53,13 @@ gh release create "v$VERSION" -R "$REPO" --target "$(git -C "$ROOT" rev-parse HE
   "$OUT/$APK" "$OUT/$APK.sha256" "$OUT/$ZIP" "$OUT/$ZIP.sha256" "$OUT/update.json"
 
 echo "==> Online check"
-curl -fsSL -H 'Cache-Control: no-cache' "$RELEASES/latest/download/update.json" | cmp -s - "$OUT/update.json" \
-  || fail "the latest release does not serve this update.json: the Mac apps will not see $VERSION"
+# GitHub takes a minute or two to send releases/latest/ to a release it has just published.
+served=""
+for _ in $(seq 30); do
+  curl -fsSL -H 'Cache-Control: no-cache' "$RELEASES/latest/download/update.json" | cmp -s - "$OUT/update.json" && served=yes && break
+  sleep 10
+done
+[ -n "$served" ] || fail "five minutes on, the latest release does not serve this update.json: the Mac apps will not see $VERSION"
 [ "$(curl -fsSL "$RELEASES/download/v$VERSION/$ZIP" | shasum -a 256 | cut -d' ' -f1)" = "$ZIP_SHA" ] || fail "the zip served online has another checksum"
 echo "    $RELEASES/latest/download/update.json and /download/v$VERSION/$ZIP: OK"
 gh release view "v$VERSION" -R "$REPO" --json url -q .url
