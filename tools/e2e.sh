@@ -97,6 +97,9 @@ for _ in $(seq 1 20); do
 done
 [ "$(sessions)" -gt "$before" ] && check "the phone starts over when the computer forgot the session" ok || check "the phone starts over when the computer forgot the session" "no new session"
 for _ in $(seq 1 10); do [ "$(emu logcat -d -s Cordon:I | grep -c 'state: Sharing')" -ge 2 ] && break; sleep 1; done
+# Android takes a moment to send the apps through a tunnel that has just come back. Until then
+# they use the phone's own network, which on an emulator reaches the Internet too.
+sleep 4
 through=$(received)
 line=$(head_of 1.1.1.1 one.one.one.one)
 sleep 2
@@ -117,8 +120,8 @@ left() { grep -c '"state":"gone"' "$work/core.log" || true; }
 stopped_by() {
   local before at
   before=$(stops)
-  at=$(middle_of "$2")
-  [ -n "$at" ] || { echo "skip  $1: nothing on screen reads '$2'"; return; }
+  at=$(middle_of "$2" || true)
+  [ -n "$at" ] || { check "$1" "nothing on screen reads '$2'"; return; }
   # shellcheck disable=SC2086
   emu shell input tap $at
   for _ in $(seq 1 10); do [ "$(stops)" -gt "$before" ] && break; sleep 1; done
@@ -144,5 +147,11 @@ emu shell cmd statusbar collapse >/dev/null 2>&1 || true
 
 emu shell am force-stop dev.sidali.cordon
 
+if [ "$fail" != 0 ]; then
+  echo "--- what the core said"
+  grep -v '"event":"traffic"' "$work/core.log" | tail -8 || true
+  echo "--- what the app said"
+  emu logcat -d -s Cordon:I AndroidRuntime:E | tail -12 || true
+fi
 [ "$fail" = 0 ] && echo "End to end: all checks passed" || echo "End to end: FAILED"
 exit "$fail"

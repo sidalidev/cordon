@@ -2,6 +2,8 @@
 <resources>
     <!-- Launch window: the page color (Crème miel), so the first frame has no flash. -->
     <color name="bg">#FFFBF7EF</color>
-    <!-- Cordon's color (Cuivre), the background of the app icon. -->
-    <color name="cuivre">#FFA5562E</color>
+    <!-- Cordon's color (Encre), the background of the app icon. -->
+    <color name="encre">#FF1F2A22</color>
+    <!-- The cable of the icon: the green of a live cable, as it shows on a dark ground. -->
+    <color name="live">#FF5FE39A</color>
 </resources>

@@ -316,8 +316,9 @@ private fun bytes(resources: Resources, count: Long): String = when {
 }
 
 /**
- * A computer, a cable, a phone. The cable takes the app's color once plugged, and green dots travel
- * along it from the computer to the phone while the connection is shared.
+ * A computer, a cable, a phone. The cable takes the app's color once plugged. While the connection
+ * is shared it turns green, and three beads travel along it from the computer to the phone. Each
+ * bead is set off from the cable by a ring of the page's color, so it shows whatever is behind it.
  */
 @Composable
 private fun Hero(flowing: Boolean, plugged: Boolean) {
@@ -348,13 +349,17 @@ private fun Hero(flowing: Boolean, plugged: Boolean) {
             moveTo(from.x, from.y)
             cubicTo(from.x, 104 * u, to.x, 110 * u, to.x, to.y)
         }
-        drawPath(cable, if (plugged) c.accent else c.outline, style = stroke)
+        drawPath(cable, if (flowing) c.success else if (plugged) c.accent else c.outline, style = stroke)
 
         if (flowing) {
             val measure = PathMeasure().apply { setPath(cable, false) }
-            for (dot in 0 until 3) {
-                val at = measure.getPosition(((travel + dot / 3f) % 1f) * measure.length)
-                drawCircle(c.success, 3.2f * u, at)
+            for (bead in 0 until 3) {
+                val along = (travel + bead / 3f) % 1f
+                // A bead grows out of the computer and shrinks into the phone, clear of their outlines.
+                val size = (minOf(along, 1f - along) / 0.14f).coerceAtMost(1f)
+                val at = measure.getPosition((0.06f + 0.88f * along) * measure.length)
+                drawCircle(c.page, 6.2f * u * size, at)
+                drawCircle(c.success, 4.4f * u * size, at)
             }
         }
     }

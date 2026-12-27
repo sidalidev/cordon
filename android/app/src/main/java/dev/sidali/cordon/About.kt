@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import java.security.MessageDigest
@@ -134,15 +135,19 @@ private fun Hairline() {
     Spacer(Modifier.height(Tokens.space4))
 }
 
-/** A full-width row that does one thing when tapped. */
+/**
+ * A full-width row that does one thing when tapped. The mark at its end says where it leads: out
+ * of the app by default, or further in. It is what tells the row from the text around it, since
+ * the app's color is ink.
+ */
 @Composable
-private fun LinkRow(text: String, trailing: String? = null, onClick: () -> Unit) {
+private fun LinkRow(text: String, trailing: String = "↗", onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = Tokens.touchTarget).pressable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, style = MaterialTheme.typography.bodyLarge, color = Tokens.colors.accent, modifier = Modifier.weight(1f))
-        if (trailing != null) Text(trailing, style = MaterialTheme.typography.bodyLarge, color = Tokens.colors.secondaryText)
+        Text(trailing, style = MaterialTheme.typography.bodyLarge, color = Tokens.colors.secondaryText, modifier = Modifier.clearAndSetSemantics {})
     }
 }
 

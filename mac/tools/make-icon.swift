@@ -1,5 +1,5 @@
-// Draws the app icon from the charter: Cordon's color, Cuivre (#A5562E), flat (no gradient, no
-// shine), and two plugs joined by a cable in cream (#FBF7EF), drawn on a 24 grid with a 2.1 stroke,
+// Draws the app icon from the charter: Cordon's color, Encre (#1F2A22), flat (no gradient, no
+// shine), and two cream plugs (#FBF7EF) joined by a green cable, drawn on a 24 grid with a 2.1 stroke,
 // round caps and round joins: the same drawing as the Android adaptive icon (res/drawable/ic_fg.xml).
 // Vector paths only (no symbol font), so the icon is ours to publish.
 // Usage, from mac/: swift tools/make-icon.swift Cordon/Assets.xcassets/AppIcon.appiconset
@@ -8,7 +8,9 @@ import AppKit
 let out = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
 
-let copper = NSColor(srgbRed: 0xA5 / 255.0, green: 0x56 / 255.0, blue: 0x2E / 255.0, alpha: 1)
+let ink = NSColor(srgbRed: 0x1F / 255.0, green: 0x2A / 255.0, blue: 0x22 / 255.0, alpha: 1)
+// The cable: the green of a live cable, as it shows on a dark ground.
+let live = NSColor(srgbRed: 0x5F / 255.0, green: 0xE3 / 255.0, blue: 0x9A / 255.0, alpha: 1)
 let cream = NSColor(srgbRed: 0xFB / 255.0, green: 0xF7 / 255.0, blue: 0xEF / 255.0, alpha: 1)
 
 func draw(_ size: CGFloat) -> Data {
@@ -20,7 +22,7 @@ func draw(_ size: CGFloat) -> Data {
     let s = size / 1024
     // macOS icon grid: an 824 pt rounded square centered in 1024, macOS corners. Flat.
     let tile = NSRect(x: 100 * s, y: 100 * s, width: 824 * s, height: 824 * s)
-    copper.setFill()
+    ink.setFill()
     NSBezierPath(roundedRect: tile, xRadius: 185 * s, yRadius: 185 * s).fill()
     // The 24 grid becomes 600 pt, centered: the drawing is 44 % of the tile, like on Android.
     let grid: CGFloat = 600 * s
@@ -38,8 +40,8 @@ func draw(_ size: CGFloat) -> Data {
     cable.appendArc(from: point(13, 8), to: point(13, 11), radius: 3 * unit)
     cable.line(to: point(13, 13))
     cable.appendArc(from: point(13, 16), to: point(16, 16), radius: 3 * unit)
-    cream.setStroke()
-    for path in [plug(3.5, 5.5), cable, plug(16, 13.5)] {
+    for (path, color) in [(cable, live), (plug(3.5, 5.5), cream), (plug(16, 13.5), cream)] {
+        color.setStroke()
         path.lineWidth = 2.1 * unit
         path.lineCapStyle = .round
         path.lineJoinStyle = .round

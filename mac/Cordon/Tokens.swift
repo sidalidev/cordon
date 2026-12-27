@@ -1,6 +1,6 @@
 import AppKit
 
-/// The one place for sizes and colors on the Mac. Colors come from Cordon's palette (Cuivre, the
+/// The one place for sizes and colors on the Mac. Colors come from Cordon's palette (Encre, the
 /// color of its icon), never from literals in the views.
 enum Tokens {
     /// 4 pt grid.

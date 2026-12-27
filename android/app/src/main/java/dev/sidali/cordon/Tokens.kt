@@ -60,14 +60,16 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 /*
  * The one place for colors, sizes, type, springs and the shared components.
- * Colors are the sidali.dev palette ("Miel du Champsaur"), seeded on Cordon's own color, Cuivre
- * #A5562E: the copper of the app icon, in light and dark. Screens never pick a raw color: they ask
+ * Colors are the sidali.dev palette ("Miel du Champsaur"). Cordon's own color is Encre (#1F2A22),
+ * the ink of the family, in the icon and in the app. One green is kept for what is live: the cable
+ * and the dot while the connection is shared. Screens never pick a raw color: they ask
  * Tokens.colors for a role.
  */
 object Tokens {
@@ -87,7 +89,7 @@ object Tokens {
     val buttonRadius = 14.dp
     val buttonHeight = 54.dp
     val textWidth = 320.dp
-    val dot = 10.dp
+    val dot = 12.dp
     val check = 28.dp
     val hairline = 1.dp
     /** Smallest height of anything tappable. */
@@ -111,6 +113,9 @@ object Tokens {
     const val fadeInMs = 300
     const val fadeOutMs = 200
     const val pulseMs = 1400
+    /** The ring that leaves a live dot: how far it grows, and how strong it starts. */
+    const val haloScale = 2.6f
+    const val haloAlpha = 0.45f
     /** How often the traffic figures are read again. */
     const val refreshMs = 1000L
 
@@ -125,11 +130,12 @@ object Tokens {
  */
 object Palette {
     // sidali.dev family
-    const val COPPER = 0xFFA5562EL
-    const val SAPIN = 0xFF2F5D46L
-    const val HONEY = 0xFFE9A23BL
     const val INK = 0xFF1F2A22L
     const val CREAM = 0xFFFBF7EFL
+    const val HONEY = 0xFFE9A23BL
+
+    /** The green of a cable that carries the connection. Nothing else in the app is green. */
+    const val LIVE = 0xFF17803FL
 
     object Light {
         const val PAGE = CREAM
@@ -139,10 +145,10 @@ object Palette {
         const val OUTLINE = 0xFF7D8C82L
         const val TEXT = INK
         const val SECONDARY = 0xFF4A5A4FL
-        const val ACCENT = COPPER
+        const val ACCENT = INK
         const val ON_ACCENT = CREAM
-        const val SUCCESS = SAPIN
-        const val ON_SUCCESS = CREAM
+        const val SUCCESS = LIVE
+        const val ON_SUCCESS = 0xFFFFFFFFL
         const val WARNING = 0xFF8A5100L
         const val DANGER = 0xFFB3261EL
         const val ON_DANGER = 0xFFFFFFFFL
@@ -156,12 +162,12 @@ object Palette {
         const val OUTLINE = 0xFF7F978AL
         const val TEXT = 0xFFF3F0E8L
         const val SECONDARY = 0xFF9FB3A8L
-        /** Cuivre, lighter so it reads on the dark page. */
-        const val ACCENT = 0xFFF0A982L
-        const val ON_ACCENT = 0xFF12201AL
-        /** Sapin, lighter for the same reason. */
-        const val SUCCESS = 0xFF94CDABL
-        const val ON_SUCCESS = 0xFF12201AL
+        /** Ink on a dark page is cream. */
+        const val ACCENT = TEXT
+        const val ON_ACCENT = PAGE
+        /** The live green, brighter: the dark page is green too, and it has to stand out on it. */
+        const val SUCCESS = 0xFF5FE39AL
+        const val ON_SUCCESS = PAGE
         const val WARNING = 0xFFFFB86BL
         const val DANGER = 0xFFFFB4ABL
         const val ON_DANGER = 0xFF690005L
@@ -186,7 +192,7 @@ class Roles(
     /** The one filled action per screen, links, and tinted buttons. */
     val accent: Color,
     val onAccent: Color,
-    /** Sharing, switches: the family's green, whatever the app's own color. */
+    /** Sharing: the green of a live cable. */
     val success: Color,
     val onSuccess: Color,
     /** Something still needs doing. */
@@ -348,21 +354,38 @@ fun Capsule(text: String, onClick: () -> Unit) {
     }
 }
 
-/** Plain text link, centered. */
+/** Plain text link, centered. Underlined: the app's color is ink, like the text around it. */
 @Composable
 fun TextLink(text: String, onClick: () -> Unit) {
     Text(
-        text, style = MaterialTheme.typography.labelMedium, color = Tokens.colors.accent,
+        text, style = MaterialTheme.typography.labelMedium.copy(textDecoration = TextDecoration.Underline), color = Tokens.colors.accent,
         modifier = Modifier.pressable(onClick = onClick).padding(vertical = Tokens.space8),
     )
 }
 
-/** Status dot, pulsing when [live]. */
+/**
+ * Status dot. It is always there at full strength: when [live], a ring of the same color leaves it
+ * and fades, so the dot itself never dims.
+ */
 @Composable
 fun StatusDot(color: Color, live: Boolean) {
     val t = rememberInfiniteTransition(label = "dot")
-    val a by t.animateFloat(
-        0.35f, 1f, infiniteRepeatable(tween(Tokens.pulseMs, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "a",
+    val wave by t.animateFloat(
+        0f, 1f, infiniteRepeatable(tween(Tokens.pulseMs, easing = FastOutSlowInEasing), RepeatMode.Restart), label = "wave",
     )
-    Box(Modifier.size(Tokens.dot).clip(CircleShape).background(if (live) color.copy(alpha = a) else color))
+    Box(Modifier.size(Tokens.dot), contentAlignment = Alignment.Center) {
+        if (live) {
+            Box(
+                Modifier.size(Tokens.dot)
+                    .graphicsLayer {
+                        val grown = 1f + (Tokens.haloScale - 1f) * wave
+                        scaleX = grown
+                        scaleY = grown
+                        alpha = Tokens.haloAlpha * (1f - wave)
+                    }
+                    .clip(CircleShape).background(color),
+            )
+        }
+        Box(Modifier.size(Tokens.dot).clip(CircleShape).background(color))
+    }
 }
