@@ -1,0 +1,13 @@
+# Permissions the Android app asks for, one per line. Lines starting with # are ignored.
+# The repository checks fail if the merged release manifest asks for anything else.
+# There is no INTERNET permission, on purpose: the phone's traffic leaves through the cable,
+# and the app itself opens no connection (docs/PROTOCOL.md, section 4).
+
+# The tunnel runs in a foreground service of type systemExempted, the type Android gives to the
+# app the user allowed to carry the phone's traffic.
+android.permission.FOREGROUND_SERVICE
+android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED
+# The notification shown while sharing, with its Stop button. Asked the first time sharing starts (Android 13+).
+android.permission.POST_NOTIFICATIONS
+# Added by AndroidX for receivers that only this app may call. It protects, it gives access to nothing.
+dev.sidali.cordon.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION

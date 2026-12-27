@@ -1,0 +1,542 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0DFB873F4F92485938CE88B5 /* Tokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = D92E4B86FB0A702D3E92C77C /* Tokens.swift */; };
+		4BB400177CA5201A851B0A0F /* Glyph.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF0B5F7091C9F4C891157C99 /* Glyph.swift */; };
+		6786E0F9C7E6E8D46AE3B089 /* CordonApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9F5896C6211709C69468CB7 /* CordonApp.swift */; };
+		68440758B34215E170F084F3 /* CordonUpdate in Frameworks */ = {isa = PBXBuildFile; productRef = 6D11CA2B9E27A579FA5D0517 /* CordonUpdate */; };
+		6A8CADA8693D323DA86F6786 /* Updater.swift in Sources */ = {isa = PBXBuildFile; fileRef = 084F21BF606D141E769EB7B6 /* Updater.swift */; };
+		7AECDD5670E624AA131A42E7 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2F581295E8EDD2336E0D7C3D /* Assets.xcassets */; };
+		8E2DD26F9D068324F1A928D6 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE798F3221A186481041A56F /* AppModel.swift */; };
+		8F9E6AE8217608A6E99AEBEC /* CordonUpdate in Frameworks */ = {isa = PBXBuildFile; productRef = C0910ED00384A0BF1898A398 /* CordonUpdate */; };
+		905053F0DEFBDF8AFF98859D /* CordonUpdater.xpc in CopyFiles */ = {isa = PBXBuildFile; fileRef = 530626FCE42D80EA4389D4F9 /* CordonUpdater.xpc */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		9D75765A7C1E7A6387E9BF61 /* StatusItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 194E40B2393EE2BE0027ED1B /* StatusItem.swift */; };
+		B6BD466EBB615888028673EF /* UpdateProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B613B3B7E519488D06A6705 /* UpdateProgress.swift */; };
+		CA951DF8F8CDB101EF2C75C1 /* Core.swift in Sources */ = {isa = PBXBuildFile; fileRef = 031713AE62B08FD1F54DBD5A /* Core.swift */; };
+		F7FB46BBA5B61A63B7973F12 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = B73F4FC7316FEBD7F49EF572 /* main.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		DFCF3F64B6C16E049A064A8F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D8D4B25C855A090DCD97F24D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 93292BAA8C06E73E18ABB4A2;
+			remoteInfo = CordonUpdater;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		F5B751B53EDA00BEC3AA190F /* CopyFiles */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/XPCServices";
+			dstSubfolderSpec = 16;
+			files = (
+				905053F0DEFBDF8AFF98859D /* CordonUpdater.xpc in CopyFiles */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		031713AE62B08FD1F54DBD5A /* Core.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Core.swift; sourceTree = "<group>"; };
+		084F21BF606D141E769EB7B6 /* Updater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Updater.swift; sourceTree = "<group>"; };
+		11D42649EAA3BD3FA2AB032F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		11DD0685D4FAC923C6CB7EFC /* Bridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Bridge.h; sourceTree = "<group>"; };
+		194E40B2393EE2BE0027ED1B /* StatusItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusItem.swift; sourceTree = "<group>"; };
+		2F581295E8EDD2336E0D7C3D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		3156F059EFEC22D8F738F882 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		4F9E45A2AC17C817D9813A9A /* Cordon.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Cordon.entitlements; sourceTree = "<group>"; };
+		530626FCE42D80EA4389D4F9 /* CordonUpdater.xpc */ = {isa = PBXFileReference; explicitFileType = "wrapper.xpc-service"; includeInIndex = 0; path = CordonUpdater.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
+		5ACCD977BAADD5F07A14DC19 /* CordonUpdate */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CordonUpdate; path = CordonUpdate; sourceTree = SOURCE_ROOT; };
+		9B613B3B7E519488D06A6705 /* UpdateProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateProgress.swift; sourceTree = "<group>"; };
+		B73F4FC7316FEBD7F49EF572 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		BF0B5F7091C9F4C891157C99 /* Glyph.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Glyph.swift; sourceTree = "<group>"; };
+		CE798F3221A186481041A56F /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		D92E4B86FB0A702D3E92C77C /* Tokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tokens.swift; sourceTree = "<group>"; };
+		D9F5896C6211709C69468CB7 /* CordonApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CordonApp.swift; sourceTree = "<group>"; };
+		E3C63AB95E6289EAE2677AA2 /* Cordon.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Cordon.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		34499B7C28FFB26F97D25697 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8F9E6AE8217608A6E99AEBEC /* CordonUpdate in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		49B897CE0B68BC156F00E4B7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				68440758B34215E170F084F3 /* CordonUpdate in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		15ACF58F731FF06AB7653E8D = {
+			isa = PBXGroup;
+			children = (
+				F341BD6076271A13848DC74B /* Cordon */,
+				7369528BF432188669DC3115 /* CordonUpdater */,
+				571A3B4388092EC2CD2F3E17 /* Packages */,
+				DFEA392E33CDFD664E443722 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		571A3B4388092EC2CD2F3E17 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				5ACCD977BAADD5F07A14DC19 /* CordonUpdate */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		7369528BF432188669DC3115 /* CordonUpdater */ = {
+			isa = PBXGroup;
+			children = (
+				11D42649EAA3BD3FA2AB032F /* Info.plist */,
+				B73F4FC7316FEBD7F49EF572 /* main.swift */,
+			);
+			path = CordonUpdater;
+			sourceTree = "<group>";
+		};
+		DFEA392E33CDFD664E443722 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				E3C63AB95E6289EAE2677AA2 /* Cordon.app */,
+				530626FCE42D80EA4389D4F9 /* CordonUpdater.xpc */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		F341BD6076271A13848DC74B /* Cordon */ = {
+			isa = PBXGroup;
+			children = (
+				CE798F3221A186481041A56F /* AppModel.swift */,
+				2F581295E8EDD2336E0D7C3D /* Assets.xcassets */,
+				11DD0685D4FAC923C6CB7EFC /* Bridge.h */,
+				4F9E45A2AC17C817D9813A9A /* Cordon.entitlements */,
+				D9F5896C6211709C69468CB7 /* CordonApp.swift */,
+				031713AE62B08FD1F54DBD5A /* Core.swift */,
+				BF0B5F7091C9F4C891157C99 /* Glyph.swift */,
+				3156F059EFEC22D8F738F882 /* Info.plist */,
+				194E40B2393EE2BE0027ED1B /* StatusItem.swift */,
+				D92E4B86FB0A702D3E92C77C /* Tokens.swift */,
+				9B613B3B7E519488D06A6705 /* UpdateProgress.swift */,
+				084F21BF606D141E769EB7B6 /* Updater.swift */,
+			);
+			path = Cordon;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		93292BAA8C06E73E18ABB4A2 /* CordonUpdater */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B639D6CF5D38A197E20EA5E1 /* Build configuration list for PBXNativeTarget "CordonUpdater" */;
+			buildPhases = (
+				FB309657BAACFA618651DB30 /* Sources */,
+				49B897CE0B68BC156F00E4B7 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CordonUpdater;
+			packageProductDependencies = (
+				6D11CA2B9E27A579FA5D0517 /* CordonUpdate */,
+			);
+			productName = CordonUpdater;
+			productReference = 530626FCE42D80EA4389D4F9 /* CordonUpdater.xpc */;
+			productType = "com.apple.product-type.xpc-service";
+		};
+		D06BF9FB0576D707AFF4FD4A /* Cordon */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0BAB5C8FE763C182500414B4 /* Build configuration list for PBXNativeTarget "Cordon" */;
+			buildPhases = (
+				3DA6746F16CBF720861BCC01 /* Sources */,
+				38E0E258019E21DF67973345 /* Resources */,
+				F5B751B53EDA00BEC3AA190F /* CopyFiles */,
+				34499B7C28FFB26F97D25697 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				65FE6D8500C7DBE6D973D75E /* PBXTargetDependency */,
+			);
+			name = Cordon;
+			packageProductDependencies = (
+				C0910ED00384A0BF1898A398 /* CordonUpdate */,
+			);
+			productName = Cordon;
+			productReference = E3C63AB95E6289EAE2677AA2 /* Cordon.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D8D4B25C855A090DCD97F24D /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					93292BAA8C06E73E18ABB4A2 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Manual;
+					};
+					D06BF9FB0576D707AFF4FD4A = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Manual;
+					};
+				};
+			};
+			buildConfigurationList = EC55EE2F90BE5C5AE1AFD6B6 /* Build configuration list for PBXProject "Cordon" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 15ACF58F731FF06AB7653E8D;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				B7840871C80CDFF0E9977EBE /* XCLocalSwiftPackageReference "CordonUpdate" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = DFEA392E33CDFD664E443722 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				D06BF9FB0576D707AFF4FD4A /* Cordon */,
+				93292BAA8C06E73E18ABB4A2 /* CordonUpdater */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		38E0E258019E21DF67973345 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7AECDD5670E624AA131A42E7 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		3DA6746F16CBF720861BCC01 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8E2DD26F9D068324F1A928D6 /* AppModel.swift in Sources */,
+				6786E0F9C7E6E8D46AE3B089 /* CordonApp.swift in Sources */,
+				CA951DF8F8CDB101EF2C75C1 /* Core.swift in Sources */,
+				4BB400177CA5201A851B0A0F /* Glyph.swift in Sources */,
+				9D75765A7C1E7A6387E9BF61 /* StatusItem.swift in Sources */,
+				0DFB873F4F92485938CE88B5 /* Tokens.swift in Sources */,
+				B6BD466EBB615888028673EF /* UpdateProgress.swift in Sources */,
+				6A8CADA8693D323DA86F6786 /* Updater.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FB309657BAACFA618651DB30 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F7FB46BBA5B61A63B7973F12 /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		65FE6D8500C7DBE6D973D75E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 93292BAA8C06E73E18ABB4A2 /* CordonUpdater */;
+			targetProxy = DFCF3F64B6C16E049A064A8F /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		1C264B747A0CF49A85D34DE7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = CordonUpdater/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.sidali.cordon.updater;
+				PRODUCT_NAME = CordonUpdater;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		1DEF75A3C29F9843B8426EA9 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = CordonUpdater/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.sidali.cordon.debug.updater;
+				PRODUCT_NAME = CordonUpdater;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		29F0514E9B7787902C6B4764 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Cordon/Cordon.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				HEADER_SEARCH_PATHS = "$(SRCROOT)/../core/include";
+				INFOPLIST_FILE = Cordon/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = "$(SRCROOT)/../core/target/mac";
+				OTHER_LDFLAGS = "-lcordon_core -framework IOKit -framework CoreFoundation -liconv";
+				PRODUCT_BUNDLE_IDENTIFIER = dev.sidali.cordon.debug;
+				PRODUCT_NAME = Cordon;
+				SDKROOT = macosx;
+				SWIFT_OBJC_BRIDGING_HEADER = Cordon/Bridge.h;
+			};
+			name = Debug;
+		};
+		5D13B58410BD57B438DD2D3C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Cordon/Cordon.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				HEADER_SEARCH_PATHS = "$(SRCROOT)/../core/include";
+				INFOPLIST_FILE = Cordon/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = "$(SRCROOT)/../core/target/mac";
+				OTHER_LDFLAGS = "-lcordon_core -framework IOKit -framework CoreFoundation -liconv";
+				PRODUCT_BUNDLE_IDENTIFIER = dev.sidali.cordon;
+				PRODUCT_NAME = Cordon;
+				SDKROOT = macosx;
+				SWIFT_OBJC_BRIDGING_HEADER = Cordon/Bridge.h;
+			};
+			name = Release;
+		};
+		8022322DD4EAAD25A9596DDF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		FF1B7E8628DC55627B8E9ADF /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		0BAB5C8FE763C182500414B4 /* Build configuration list for PBXNativeTarget "Cordon" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				29F0514E9B7787902C6B4764 /* Debug */,
+				5D13B58410BD57B438DD2D3C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B639D6CF5D38A197E20EA5E1 /* Build configuration list for PBXNativeTarget "CordonUpdater" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1DEF75A3C29F9843B8426EA9 /* Debug */,
+				1C264B747A0CF49A85D34DE7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		EC55EE2F90BE5C5AE1AFD6B6 /* Build configuration list for PBXProject "Cordon" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8022322DD4EAAD25A9596DDF /* Debug */,
+				FF1B7E8628DC55627B8E9ADF /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		B7840871C80CDFF0E9977EBE /* XCLocalSwiftPackageReference "CordonUpdate" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = CordonUpdate;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		6D11CA2B9E27A579FA5D0517 /* CordonUpdate */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CordonUpdate;
+		};
+		C0910ED00384A0BF1898A398 /* CordonUpdate */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CordonUpdate;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = D8D4B25C855A090DCD97F24D /* Project object */;
+}

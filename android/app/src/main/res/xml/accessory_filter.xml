@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The accessory a computer running Cordon says it is (docs/PROTOCOL.md, section 1). Android opens
+     the app when a computer with exactly this name asks for it. The version is the protocol version. -->
+<resources>
+    <usb-accessory manufacturer="sidali.dev" model="Cordon" version="1" />
+</resources>

@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cordon</string>
+
+    <string name="off_title">Plug your phone into your computer</string>
+    <string name="off_body">With Cordon running on the computer, your phone uses its Internet connection through the cable. There is nothing to turn on.</string>
+    <string name="ready_title">Your computer is ready</string>
+    <string name="ready_body">The cable is plugged in and Cordon is running on the computer.</string>
+    <string name="waiting_title">Waiting for the computer</string>
+    <string name="waiting_body">The cable is plugged in. Open Cordon on the computer.</string>
+    <string name="sharing_title">Using your computer\'s Internet</string>
+    <string name="sharing_body">Everything goes through the cable. Unplug it and your phone goes back to its own network.</string>
+
+    <string name="start">Use the computer\'s Internet</string>
+    <string name="stop">Stop</string>
+    <string name="received">Received</string>
+    <string name="sent">Sent</string>
+
+    <string name="consent_title">One request from Android</string>
+    <string name="consent_body">Android asks once before an app carries the phone\'s traffic. Cordon sends it to your computer through the cable, and nowhere else.</string>
+    <string name="consent_button">Continue</string>
+
+    <string name="failed_title">Not connected</string>
+    <string name="failed_vpn">Android did not let Cordon carry the traffic. If another VPN is set to always-on, turn that off in Settings, then plug the cable again.</string>
+    <string name="failed_cable">Cordon could not open the cable. Unplug it and plug it again.</string>
+
+    <string name="notify_title">Keep a Stop button at hand</string>
+    <string name="notify_body">With notifications allowed, Android shows Cordon and a Stop button while it shares.</string>
+    <string name="notify_allow">Allow notifications</string>
+
+    <string name="tile_on">On</string>
+    <string name="tile_waiting">Waiting</string>
+    <string name="tile_off">Off</string>
+    <string name="tile_unplugged">No cable</string>
+    <string name="tile_add">Add to Quick Settings</string>
+
+    <string name="notification_channel">Sharing</string>
+    <string name="notification_title">Using your computer\'s Internet</string>
+    <string name="notification_waiting">Waiting for the computer</string>
+    <string name="notification_text">Through the cable</string>
+
+    <string name="bytes">%1$d B</string>
+    <string name="kilobytes">%1$.0f kB</string>
+    <string name="megabytes">%1$.1f MB</string>
+    <string name="gigabytes">%1$.2f GB</string>
+
+    <string name="about_title">About</string>
+    <string name="about_open">About Cordon</string>
+    <string name="close">Close</string>
+    <string name="back">Back</string>
+    <string name="about_principles">Principles</string>
+    <string name="principle_1">No account and no server: only the cable between your phone and your computer.</string>
+    <string name="principle_2">Cordon has no Internet permission. It cannot send anything anywhere on its own.</string>
+    <string name="principle_3">Nothing is kept about what goes through: two counters, gone when sharing stops.</string>
+    <string name="principle_4">The code is open, so anyone can check all of this.</string>
+
+    <string name="about_version">Version</string>
+    <string name="version_line">Cordon %1$s</string>
+    <string name="whats_new">What\'s new</string>
+    <string name="updates_body">Cordon cannot go online, so it cannot update itself. Obtainium does it: it watches Cordon\'s releases and installs each new version, signed with the same key.</string>
+    <string name="updates_follow">Follow Cordon in Obtainium</string>
+
+    <string name="about_security">Security</string>
+    <string name="security_review">Reviewed on %1$s</string>
+    <string name="security_audit">By its author. No outside audit yet.</string>
+    <string name="signing_certificate">Signing certificate</string>
+    <string name="unknown">Unknown</string>
+    <string name="report_issue">Report a security issue</string>
+
+    <string name="about_links">Links</string>
+    <string name="source_code">Source code</string>
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="contact">Contact</string>
+    <string name="no_app_for_link">No app on this phone opens that link</string>
+    <string name="made_by">Made by Sid, sidali.dev</string>
+    <string name="credits_fonts">Bricolage Grotesque and Figtree, SIL Open Font License</string>
+
+    <string name="leaves_title">What leaves your device</string>
+    <string name="leaves_summary">While Cordon shares, your phone\'s traffic goes to your computer through the cable. Cordon sends nothing anywhere else.</string>
+    <string name="leaves_traffic_title">Your traffic</string>
+    <string name="leaves_traffic">What every app sends and receives goes through the cable to your computer, and from there to the Internet like the computer\'s own traffic. When sharing stops, your phone is back on its own network.</string>
+    <string name="leaves_computer_title">What the computer can see</string>
+    <string name="leaves_computer">What any network you join can see: which addresses your phone talks to, and the content of connections that are not encrypted. Plug into computers you trust.</string>
+    <string name="leaves_names_title">Name lookups</string>
+    <string name="leaves_names">Names such as example.org are looked up by your computer, with the resolver it uses for itself.</string>
+    <string name="leaves_kept_title">What Cordon keeps</string>
+    <string name="leaves_kept">Nothing. It counts the bytes received and sent while it shares, in memory, and forgets them when sharing stops.</string>
+    <string name="leaves_app_title">Cordon itself</string>
+    <string name="leaves_app">The app has no Internet permission: it opens no connection, sends no statistics and contains no tracker.</string>
+    <string name="leaves_backups_title">Backups</string>
+    <string name="leaves_backups">Cordon is left out of Android backups and device transfers. There is nothing to save.</string>
+    <string name="leaves_links_title">Links</string>
+    <string name="leaves_links">Links on these screens open in your browser, only when you tap them.</string>
+</resources>

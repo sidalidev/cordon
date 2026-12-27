@@ -1,0 +1,9 @@
+# Entitlements the Mac app may have, one per line. Lines starting with # are ignored.
+# The repository checks fail if mac/Cordon/Cordon.entitlements has anything else (or misses one).
+# The update installer, CordonUpdater.xpc (docs/UPDATES.md), has no entitlement file: it runs outside the
+# sandbox and only replaces Cordon.app with a newer version signed with Cordon's update key.
+com.apple.security.app-sandbox
+# Talking to the phone on the USB port.
+com.apple.security.device.usb
+# The connections the phone opens leave from this app, and the daily check for an update.
+com.apple.security.network.client

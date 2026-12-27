@@ -1,0 +1,37 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      # The Ubuntu runner ships the Android SDK; Gradle fetches the platform it needs.
+      - name: Unit tests, lint, release build (unsigned)
+        working-directory: android
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease -Punsigned
+      - name: Permissions, text, security review, changelog, tokens, entitlements
+        run: bash .github/checks.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cordon-android-unsigned
+          path: android/app/build/outputs/apk/release/*.apk
+
+  mac:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Core tests and lints
+        working-directory: core
+        run: cargo test && cargo clippy --all-targets -- -D warnings
+      - name: Update checks and the manifest tool
+        run: swift test --package-path mac/CordonUpdate && node --test tools/update-manifest.test.mjs
+      - name: App builds (ad hoc signature)
+        run: cd mac && ./build.sh
