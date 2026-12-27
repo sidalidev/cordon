@@ -20,8 +20,12 @@ fi
 export MACOSX_DEPLOYMENT_TARGET=14.0
 # The compiler writes the paths of the sources into the library, for its error messages. They are
 # renamed, so that the app says nothing of the computer it was built on, whoever builds it.
+# The sources of the standard library get the name the compiler gives them when they are not
+# installed, so that the app is the same whether they are or not. The last rule that matches wins.
 core="$(cd ../core && pwd)"
-export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$core=core --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo --remap-path-prefix=${RUSTUP_HOME:-$HOME/.rustup}=rustup"
+sysroot="$(rustc --print sysroot)"
+compiler="$(rustc -vV | sed -n 's/^commit-hash: //p')"
+export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$core=core --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo --remap-path-prefix=${RUSTUP_HOME:-$HOME/.rustup}=rustup --remap-path-prefix=$sysroot/lib/rustlib/src/rust=/rustc/$compiler"
 libs=()
 for target in aarch64-apple-darwin x86_64-apple-darwin; do
   if rustup target list --installed 2>/dev/null | grep -qx "$target"; then

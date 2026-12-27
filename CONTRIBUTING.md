@@ -7,6 +7,7 @@ cd core && cargo test && cargo clippy --all-targets
 That checks the core. Then, per part:
 
 - Android: JDK 21, Android SDK 36. `cd android && ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug`.
+- Rust: the version named in `rust-toolchain.toml`, which `rustup` installs by itself the first time.
 - Mac: Xcode 26, macOS 14 or later, Rust with the `aarch64-apple-darwin` target. `cd mac && ./build.sh debug`. After editing `project.yml`, run `xcodegen generate`.
 - Updates of the Mac app: `swift test --package-path mac/CordonUpdate`, `node --test tools/update-manifest.test.mjs`, and end to end on a Mac, without GitHub, `mac/tools/e2e-update.sh` (docs/UPDATES.md).
 - The Mac's menu in each situation, without a phone: `mac/tools/e2e-menu.sh`.

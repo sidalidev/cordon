@@ -1,0 +1,5 @@
+# The compiler Cordon is built and checked with, here and in CI. One version for everyone: the
+# same build from the same sources, and lints that do not change under our feet.
+[toolchain]
+channel = "1.88.0"
+components = ["clippy"]
