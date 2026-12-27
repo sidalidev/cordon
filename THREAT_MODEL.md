@@ -1,6 +1,6 @@
 # Threat model
 
-What Cordon protects, what it does not, and what it assumes. Written for version 0.1.0.
+What Cordon protects, what it does not, and what it assumes. Written for version 0.1.0, updated for 0.1.2.
 
 ## What Cordon is, from a security point of view
 
@@ -23,6 +23,7 @@ While it shares, the computer is the phone's network. Cordon adds nothing on top
 - **Another app on the phone can start sharing** when a computer running Cordon is plugged in and already accepted, by opening Cordon's screens. It cannot make Cordon share with a computer the user did not accept, and the notification shows that sharing is on.
 - **Whoever can plug into the computer.** A device that presents the serial number of a phone the user allowed is shared with, without a question. That takes access to the computer's port while it is on, and knowing that serial number.
 - **A phone or a computer already under someone else's control.**
+- **The Mac app trusts its update key.** It installs by itself what that key signed, from this repository's releases ([docs/UPDATES.md](docs/UPDATES.md)). Taking over the repository is not enough to install anything; the key and the repository together would be. The key stays on the publisher's computer, and "Update Automatically" in the menu turns automatic installs off.
 
 ## Assumptions
 

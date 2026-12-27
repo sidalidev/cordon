@@ -7,12 +7,15 @@ import CordonUpdate
 ///   day (again an hour after a failure), when Update Automatically is on, the default. The
 ///   request carries no identifier: no cookie, no cache, a fixed User-Agent "Cordon-mac/<version>".
 ///   GitHub answers with a redirect to the host that holds the file: only GitHub's are followed.
-/// - A newer build: the menu offers it. No notification: Cordon has no permission to show any,
-///   and does not ask for it.
-/// - Install, after a click: the zip is downloaded, never more than its announced size, its
-///   SHA-256 and Ed25519 signatures are checked (Update.check), then CordonUpdater.xpc checks it
-///   all again, swaps Cordon.app for the new one, and the new version opens. Nothing installs on
-///   its own.
+/// - A newer build, Update Automatically on: it installs by itself as soon as no phone is plugged
+///   in (Update.installsItself), with nothing on screen: no question, no window, and no
+///   notification, which Cordon has no permission to show and does not ask for. The new version
+///   says it once in its menu.
+/// - A phone that stays plugged in, or a check asked from the menu: the menu offers the newer
+///   build, and a click installs it, with a window that shows the progress.
+/// - Install: the zip is downloaded, never more than its announced size, its SHA-256 and Ed25519
+///   signatures are checked (Update.check), then CordonUpdater.xpc checks it all again, swaps
+///   Cordon.app for the new one, and the new version opens.
 @MainActor
 final class Updater {
     static let shared = Updater()
@@ -30,9 +33,23 @@ final class Updater {
     private(set) var available: Update.Release?
     /// Called before the new version opens, so that the phones and the USB ports are let go first.
     var willRelaunch: (() -> Void)?
+    /// Whether a phone is plugged in: no update installs by itself under one.
+    var phonePluggedIn: () -> Bool = { false }
 
-    /// Update Automatically, on by default: the check at launch and once a day. Turned on again:
-    /// checks at once.
+    /// Why the newer release did not install, when its download was refused: the menu says it
+    /// under the offer.
+    var refusal: String? {
+        guard let refused, refused.build == available?.build else { return nil }
+        return refused.message
+    }
+
+    /// The installed version, the first time its menu opens after an update (`noticed`).
+    var updatedTo: String? {
+        defaults.string(forKey: Self.updatedKey) == Self.installedVersion ? Self.installedVersion : nil
+    }
+
+    /// Update Automatically, on by default: the check at launch and once a day, and the newer
+    /// version installed by itself. Turned on again: checks at once.
     var automatic: Bool {
         get { defaults.bool(forKey: Self.automaticKey) }
         set {
@@ -43,8 +60,13 @@ final class Updater {
     }
 
     private static let automaticKey = "automaticUpdates"
+    /// The version that ran last, and the one to name once in the menu after an update.
+    private static let lastRunKey = "lastRunVersion"
+    private static let updatedKey = "updatedTo"
     /// How often the clock is looked at, to see whether a check is due (Update.checkDue).
     private static let look: TimeInterval = 900
+    /// How long after the last phone is unplugged a waiting update installs, in nanoseconds.
+    private static let settle: UInt64 = 10_000_000_000
     /// A download says how far it is each time this many bytes have arrived.
     private nonisolated static let step = 32 * 1024
 
@@ -56,6 +78,11 @@ final class Updater {
     /// checks anyway, so nothing about it needs to be written down.
     private var lastAttempt: Date?
     private var lastCheck: Date?
+    /// When an install last failed or was put off with Later, and the build whose download was refused.
+    private var heldAt: Date?
+    private var refused: (build: Int, message: String)?
+    /// The install under way shows nothing: it started by itself.
+    private var quiet = false
     private var alerting = false
 
     private let session: URLSession = {
@@ -105,10 +132,9 @@ final class Updater {
     }()
 
     /// `--debug-update-install` runs with nobody to click: alerts are printed and answered with their
-    /// first button, and a newer version found at launch is offered at once, as if Update to
-    /// Cordon… had been chosen in the menu.
+    /// first button.
     private static let unattended = CommandLine.arguments.contains("--debug-update-install")
-    /// Called after each check, for `--debug-menu`.
+    /// Called after each check, and after an install that failed by itself, for `--debug-menu`.
     var debugChecked: (() -> Void)?
     #endif
 
@@ -155,6 +181,24 @@ final class Updater {
 
     // MARK: Checking
 
+    /// At launch, before anything else: is this the first run of a newer version? The menu says
+    /// so once.
+    func noteLaunch() {
+        // A copy made to try updates keeps no trace of its runs.
+        guard !Self.isTestCopy else { return }
+        if let version = Update.updatedTo(installed: Self.installedVersion, lastRun: defaults.string(forKey: Self.lastRunKey)) {
+            defaults.set(version, forKey: Self.updatedKey)
+        }
+        if defaults.string(forKey: Self.lastRunKey) != Self.installedVersion {
+            defaults.set(Self.installedVersion, forKey: Self.lastRunKey)
+        }
+    }
+
+    /// The menu showed which version this is: it is not said again.
+    func noticed() {
+        if defaults.object(forKey: Self.updatedKey) != nil { defaults.removeObject(forKey: Self.updatedKey) }
+    }
+
     /// At launch: a first check a few seconds later, then a look every quarter of an hour at
     /// whether one is due.
     func start() {
@@ -175,9 +219,14 @@ final class Updater {
         }
     }
 
+    /// A check when one is due. Otherwise, a newer version already known gets its chance to
+    /// install: an hour may have passed since a download that did not finish.
     private func checkIfDue() {
-        guard automatic, Update.checkDue(now: Date(), lastCheck: lastCheck, lastAttempt: lastAttempt) else { return }
-        check(manual: false)
+        if automatic, Update.checkDue(now: Date(), lastCheck: lastCheck, lastAttempt: lastAttempt) {
+            check(manual: false)
+        } else {
+            installIfQuiet()
+        }
     }
 
     /// Asks GitHub for update.json. `manual`: Check for Updates…, which tells the answer in an alert.
@@ -198,12 +247,11 @@ final class Updater {
                 print("cordon: update check: " + (found.map { "\($0.version) (\($0.build)) is available" } ?? "no newer version") + " (HTTP \(answer.status))")
                 fflush(stdout)
                 debugChecked?()
-                if found != nil, Self.unattended, !manual {
-                    offer()
+                #endif
+                guard manual else {
+                    installIfQuiet()
                     return
                 }
-                #endif
-                guard manual else { return }
                 if found != nil {
                     offer()
                 } else {
@@ -267,46 +315,90 @@ final class Updater {
 
     // MARK: Installing
 
+    /// The last phone was unplugged: a newer version that was waiting for that installs a little
+    /// later, if no phone is back by then. A cable that is unplugged and plugged in again at once,
+    /// or a USB port that restarts, does not meet an update on its way.
+    func phonesLeft() {
+        guard available != nil, state == .idle else { return }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: Self.settle)
+            installIfQuiet()
+        }
+    }
+
+    /// The newer version installs by itself when nothing stands in the way (Update.installsItself).
+    /// Asked after each check, a little after the last phone is unplugged, and each time the clock
+    /// is looked at.
+    private func installIfQuiet() {
+        guard state == .idle, !alerting, let release = available,
+              Update.installsItself(automatic: automatic, phonePluggedIn: phonePluggedIn(), refused: refused?.build == release.build,
+                                    now: Date(), heldAt: heldAt)
+        else { return }
+        install(release, quietly: true)
+    }
+
     /// The menu's "Update to Cordon x.y.z…": what is new, then Install or Later.
     func offer() {
         guard state == .idle, let release = available else { return }
-        let text = (release.notes.isEmpty ? "" : Update.plainNotes(release.notes) + "\n\n")
+        var text = (release.notes.isEmpty ? "" : Update.plainNotes(release.notes) + "\n\n")
             + "You have \(Self.installedVersion). Cordon checks the update's signature, replaces itself and opens again."
-        guard alert("Cordon \(release.version) is available", text, buttons: ["Install", "Later"]) else { return }
-        install(release)
+        if phonePluggedIn() { text += " A phone that is plugged in loses its connection for a moment." }
+        if automatic { text += " Choose Later, and Cordon installs it by itself later on, when no phone is plugged in." }
+        guard alert("Cordon \(release.version) is available", text, buttons: ["Install", "Later"]) else {
+            heldAt = Date()
+            return
+        }
+        install(release, quietly: false)
     }
 
-    /// Download, check, hand over to the installer service, open the new version.
-    private func install(_ release: Update.Release) {
+    /// Download, check, hand over to the installer service, open the new version. `quietly`: by
+    /// itself, with nothing on screen.
+    private func install(_ release: Update.Release, quietly: Bool) {
         guard state == .idle else { return }
         state = .downloading(release)
-        progress.show("Downloading Cordon \(release.version)…", fraction: 0)
+        quiet = quietly
+        if !quietly { progress.show("Downloading Cordon \(release.version)…", fraction: 0) }
         Task { @MainActor in
             do {
                 let zip = try await download(release)
+                // A phone was plugged in while the zip was on its way: its connection is not cut
+                // for an update nobody asked for now. The zip is dropped, and asked for again once
+                // the phone is gone.
+                if quietly, phonePluggedIn() {
+                    try? FileManager.default.removeItem(at: zip.deletingLastPathComponent())
+                    state = .idle
+                    return
+                }
                 state = .installing(release)
-                progress.show("Checking the signature and installing…", fraction: nil)
+                if !quietly { progress.show("Checking the signature and installing…", fraction: nil) }
                 try await installService(zip: zip, release: release)
                 relaunch()
             } catch let refusal as Update.Refusal {
-                fail(refusal.message)
+                fail(refusal.message, of: release, refused: true)
             } catch let error as InstallError {
-                fail(error.text)
+                fail(error.text, of: release, refused: true)
             } catch {
-                fail("The download did not finish. Check your connection and try again.")
+                fail("The download did not finish. Check your connection and try again.", of: release, refused: false)
             }
         }
     }
 
     private struct InstallError: Error { let text: String }
 
-    private func fail(_ message: String) {
+    /// `refused`: the download or the app in it did not pass a check, and would not pass it the
+    /// next time either. An install that started by itself fails without a word on screen: the
+    /// menu keeps the offer, and says why under it.
+    private func fail(_ message: String, of release: Update.Release, refused: Bool) {
         state = .idle
         progress.close()
+        heldAt = Date()
+        if refused { self.refused = (release.build, message) }
         #if DEBUG
         print("cordon: update failed: \(message)")
         fflush(stdout)
+        if quiet { debugChecked?() }
         #endif
+        guard !quiet else { return }
         alert("Update not installed", message + " Cordon keeps working with the current version.")
     }
 
@@ -328,7 +420,7 @@ final class Updater {
 
     /// The bar follows the download. A count that arrives late, once the download is over, is dropped.
     private func received(_ count: Int, of release: Update.Release) {
-        guard state == .downloading(release) else { return }
+        guard state == .downloading(release), !quiet else { return }
         progress.show("Downloading Cordon \(release.version)…", fraction: Double(count) / Double(release.size))
     }
 
@@ -367,10 +459,22 @@ final class Updater {
         fflush(stdout)
         #endif
         willRelaunch?()
+        open(tries: 2)
+    }
+
+    /// This version cannot go on, its files were replaced under it: it quits whether the new one
+    /// opened or not, after one more try a second later. Nothing comes to the front.
+    private func open(tries: Int) {
         let config = NSWorkspace.OpenConfiguration()
         config.createsNewApplicationInstance = true
-        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config) { _, _ in
-            Task { @MainActor in NSApp.terminate(nil) }
+        config.activates = false
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config) { app, _ in
+            let opened = app != nil
+            Task { @MainActor in
+                guard !opened, tries > 1 else { return NSApp.terminate(nil) }
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                Updater.shared.open(tries: tries - 1)
+            }
         }
     }
 

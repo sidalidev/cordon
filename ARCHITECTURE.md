@@ -33,7 +33,7 @@ Events leave the core as lines of JSON (`host::Event::to_json`): a phone found, 
 
 `Core.swift` wraps the C functions and delivers events on the main queue. `AppModel.swift` holds the phones and the user's choices. `StatusItem.swift` draws the menu. `CordonApp.swift` asks the one question.
 
-Updates ([docs/UPDATES.md](docs/UPDATES.md)) are three pieces: `CordonUpdate/`, a small Swift package with every check an update must pass, used by both of the others and tested on its own; `Cordon/Updater.swift`, which asks GitHub, downloads and checks; and `CordonUpdater/`, a service outside the sandbox that checks again and swaps the app. `tools/release.sh` and `tools/publish.sh` make and publish a release.
+Updates ([docs/UPDATES.md](docs/UPDATES.md)) are three pieces: `CordonUpdate/`, a small Swift package with every check an update must pass, used by both of the others and tested on its own; `Cordon/Updater.swift`, which asks GitHub, downloads and checks, by itself when no phone is plugged in; and `CordonUpdater/`, a service outside the sandbox that checks again and swaps the app. `tools/release.sh` and `tools/publish.sh` make and publish a release.
 
 ## android
 

@@ -18,5 +18,7 @@ Every question, notification and alert the two apps can show, when, and how to b
 |---|---|---|---|
 | "Share this Mac's Internet with this phone?" | The first time a phone is plugged in | Cordon | Asked once per phone. "Not Now" keeps it quiet until the phone is plugged in again. |
 | "Cordon added a login item" | After the first yes | macOS | System Settings, General, Login Items. Or "Open at Login" in Cordon's menu. |
-| "Cordon x.y.z is available" and what follows | When a newer version is found, once a day at most | Cordon | "Update Automatically" in the menu. Off, nothing is asked or said. |
-| An alert when an update is refused | Only when one fails its checks | Cordon | It says why. There is nothing to turn off. |
+| "Cordon x.y.z is available", with Install or Later | Only after a click on "Update to Cordon x.y.z…" or "Check for Updates…" in the menu | Cordon | It answers a click: there is nothing to turn off. |
+| An alert when an update is refused | Only for an update asked from the menu that fails its checks | Cordon | It says why. There is nothing to turn off. |
+
+Updates themselves are no interruption: a newer version installs by itself when no phone is plugged in, with nothing on screen, and the menu says it once the next time it opens. "Update Automatically" in the menu turns that off.

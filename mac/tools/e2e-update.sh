@@ -15,8 +15,9 @@
 # says so.
 #
 # It checks:
-#   1. The menu: Check for Updates… and Update Automatically above About Cordon; Update to Cordon
-#      x.y.z… once a newer version is known, and nothing downloaded before a click.
+#   1. The menu: Check for Updates… and Update Automatically above About Cordon; the version an
+#      update brought, said once; Update to Cordon x.y.z… while a phone is plugged in, and nothing
+#      downloaded under it.
 #   2. The request: no cookie, no cache, User-Agent Cordon-mac/<version>.
 #   3. Update Automatically off: nothing is asked at launch. Check for Updates… asks all the same,
 #      and says the answer: up to date, or that GitHub could not be reached.
@@ -24,12 +25,17 @@
 #   5. Refused, each time with the alert that says why and the installed copy left as it was: a zip
 #      signed by another key and a changed zip (by the app, then by the installer service alone), a
 #      release whose signed code directory hashes are not the app's, an app that is not newer than
-#      announced, a zip longer or shorter than announced.
-#   6. The update itself, from Check for Updates… to Install: the copy becomes the new build, file
-#      for file, the old version quits and the new one opens and asks the server in its turn.
+#      announced, a zip longer or shorter than announced. Refused when Cordon installs by itself:
+#      no alert, the reason under the offer in the menu, and the zip not asked for a second time.
+#   6. The update from the menu, from Check for Updates… to Install: the copy becomes the new
+#      build, file for file, the old version quits and the new one opens and asks the server in
+#      its turn.
+#   7. The update by itself: nothing while a phone is plugged in, nothing in the first seconds
+#      after it is unplugged, then the same as 6 with no question and no alert.
 #
 # Nobody clicks: with --debug-update-install the app prints its alerts and answers them with their
-# first button. What the alerts and the progress window look like on screen is not checked here.
+# first button. --debug-phone shows a phone that shares, without the core. What the alerts and the
+# progress window look like on screen is not checked here.
 #
 # Needs: Xcode, Rust (through build.sh), node.
 set -euo pipefail
@@ -233,15 +239,17 @@ wait_log() { # wait_log PATTERN SECONDS
 }
 # The menu printed after the last check, its items joined by "|".
 menu_after_check() { sed -n '/cordon: update check/,$p' "$WORK/app.log" | sed -n 's/^cordon: menu: //p' | paste -sd '|' -; }
+# The menu printed after an install that failed by itself.
+menu_after_failure() { sed -n '/cordon: update failed/,$p' "$WORK/app.log" | sed -n 's/^cordon: menu: //p' | paste -sd '|' -; }
 requests() { grep -c "\"path\":\"$1" "$WORK/requests.log" || true; }
 untouched() { # untouched WHAT
   [ "$(seal "$INSTALLED")" = "$PRISTINE" ] && [ "$(ls -A "$WORK/installed")" = "Cordon.app" ] && codesign --verify --deep --strict "$INSTALLED" 2>/dev/null \
     && ok "$1: the installed copy is as it was, nothing left beside it" || ko "$1: the installed copy changed"
 }
-refused() { # refused WHAT MESSAGE ARGUMENTS...
+refused() { # refused WHAT MESSAGE ARGUMENTS...: asked from the menu, as Check for Updates… then Install
   local what="$1" message="$2"
   shift 2
-  start_app --debug-update-install "$@"
+  start_app --debug-update-install --debug-update-check "$@"
   wait_log "^cordon: alert: Update not installed | $message Cordon keeps working with the current version.$" 30 \
     && ok "$what: refused, and the alert says \"$message\"" \
     || ko "$what: not refused as expected ($(grep -E 'cordon: (update|alert)' "$WORK/app.log" | tail -1))"
@@ -279,17 +287,28 @@ wait_log "^cordon: alert: Cordon is up to date | Cordon $OLD is the newest versi
   && ok "Check for Updates… asks all the same, and says that Cordon is up to date" || ko "no answer to Check for Updates… ($(tail -1 "$WORK/app.log"))"
 stop_app
 
-# 1, again. A newer version: the menu offers it, and nothing is downloaded before a click.
-serve good
-start_app --debug-menu
-wait_log "cordon: update check: $NEW ($NEW_BUILD) is available" 20 && ok "a newer build is found" || ko "the newer build was not found ($(tail -1 "$WORK/app.log"))"
+# 1, again. The version an update brought is named in the menu (said once: Updater.noticed).
+start_app -updatedTo "$OLD" --debug-menu
+wait_log "cordon: update check: no newer version (HTTP 200)" 20 || true
 sleep 0.5
 stop_app
 menu="$(menu_after_check)"
-[[ "$menu" == *"|---|Update to Cordon ${NEW}…|Check for Updates…|Update Automatically (on)|About Cordon|---|Quit Cordon" ]] \
-  && ok "the menu offers Update to Cordon ${NEW}…" || ko "unexpected menu: $menu"
-[ "$(requests "/asset/cordon-mac")" = 0 ] && ok "nothing is downloaded before Install" || ko "the zip was downloaded without a click"
-untouched "a check alone"
+[[ "$menu" == *"|---|Updated to Cordon ${OLD} (disabled)|What's New…|Check for Updates…|Update Automatically (on)|About Cordon|---|Quit Cordon" ]] \
+  && ok "after an update, the menu names the version and offers What's New…" || ko "unexpected menu: $menu"
+
+# 1, again. A newer version while a phone is plugged in: the menu offers it, and nothing is
+# downloaded under the phone.
+serve good
+start_app --debug-menu --debug-phone
+wait_log "cordon: update check: $NEW ($NEW_BUILD) is available" 20 && ok "a newer build is found" || ko "the newer build was not found ($(tail -1 "$WORK/app.log"))"
+sleep 3
+stop_app
+menu="$(menu_after_check)"
+[[ "$menu" == "Sharing with Test phone (disabled)|"*"|---|Update to Cordon ${NEW}…|Check for Updates…|Update Automatically (on)|About Cordon|---|Quit Cordon" ]] \
+  && ok "a phone is plugged in: the menu offers Update to Cordon ${NEW}…" || ko "unexpected menu: $menu"
+[ "$(requests "/asset/cordon-mac")" = 0 ] && ! grep -q "^cordon: alert:" "$WORK/app.log" \
+  && ok "nothing is downloaded and nothing is asked while the phone is plugged in" || ko "the zip was downloaded under a phone, or an alert came up"
+untouched "a check under a phone"
 
 # 4. A redirect to another host is not followed.
 serve good
@@ -325,35 +344,69 @@ head -c $(($(stat -f %z "$ZIP") - 10)) "$ZIP" > "$WORK/shorter.zip"
 serve good "$WORK/shorter.zip"
 refused "a zip shorter than announced, the app's own check skipped (the installer service alone)" "The download does not have the announced size." --debug-update-skip-app-check
 
+# 5, again. Refused when Cordon installs by itself: no alert, the reason in the menu.
+serve otherkey
+start_app --debug-menu
+wait_log "^cordon: update failed: The download is not signed with Cordon's key.$" 30 \
+  && ok "by itself, a zip signed by another key: refused" || ko "by itself: not refused as expected ($(grep -E 'cordon: (update|alert)' "$WORK/app.log" | tail -1))"
+sleep 3
+stop_app
+grep -q "^cordon: alert:" "$WORK/app.log" && ko "by itself: an alert came up" || ok "by itself: no alert"
+menu="$(menu_after_failure)"
+[[ "$menu" == *"|---|Update to Cordon ${NEW}…|The download is not signed with Cordon's key. (disabled)|Check for Updates…|Update Automatically (on)|About Cordon|---|Quit Cordon" ]] \
+  && ok "the menu keeps the offer, and says why under it" || ko "unexpected menu: $menu"
+[ "$(requests "/asset/cordon-mac")" = 1 ] && ok "a refused zip is not asked for a second time" || ko "the zip was asked for $(requests "/asset/cordon-mac") times"
+untouched "by itself, a zip signed by another key"
+
+# What follows an install, by the menu or by itself: the old version quits, the copy is the new
+# build, and the new version opens.
+after_install() {
+  local old_pid="$1" new_pid=""
+  for _ in $(seq 100); do kill -0 "$old_pid" 2>/dev/null || break; sleep 0.1; done
+  kill -0 "$old_pid" 2>/dev/null && ko "the old version did not quit" || ok "the old version quit"
+  wait "$old_pid" 2>/dev/null || true
+  app_pid=""
+  check "the copy is now" "$(read_plist "$INSTALLED" CFBundleShortVersionString) ($(read_plist "$INSTALLED" CFBundleVersion))" "$NEW ($NEW_BUILD)"
+  check "its code directory hash is the announced one" "$(cdhashes "$INSTALLED")" "$NEW_HASHES"
+  diff -r "$INSTALLED" "$WORK/new/Cordon.app" > /dev/null && codesign --verify --deep --strict "$INSTALLED" 2>/dev/null \
+    && ok "it is the new build, file for file, and its signature is valid" || ko "the installed copy is not the new build"
+  [ -z "$(xattr -r "$INSTALLED" 2>/dev/null | grep com.apple.quarantine || true)" ] && [ "$(ls -A "$WORK/installed")" = "Cordon.app" ] \
+    && ok "not quarantined, and the old app is gone" || ko "quarantine, or something left beside the app: $(ls -A "$WORK/installed")"
+  for _ in $(seq 100); do new_pid="$(running "$EXE" | grep -vx "$old_pid" | head -1 || true)"; [ -n "$new_pid" ] && break; sleep 0.1; done
+  if [ -n "$new_pid" ]; then
+    ok "the new version opened"
+    for _ in $(seq 100); do grep -q "\"agent\":\"Cordon-mac/$NEW\"" "$WORK/requests.log" && break; sleep 0.1; done
+    grep -q "\"path\":\"$REPO_PATH/latest/download/update.json\".*\"agent\":\"Cordon-mac/$NEW\"" "$WORK/requests.log" \
+      && ok "it is $NEW that runs: it asked the server in its turn" || ko "the new version made no check"
+    kill "$new_pid" 2>/dev/null || true
+    for _ in $(seq 50); do kill -0 "$new_pid" 2>/dev/null || break; sleep 0.1; done
+  else
+    ko "the new version did not open"
+  fi
+}
+
 # 6. The update, as from the menu: Check for Updates…, then Install.
 serve good
 start_app --debug-update-install --debug-update-check
-old_pid="$app_pid"
-wait_log "cordon: update installed, opening the new version" 60 && ok "the update is installed" || ko "the update was not installed ($(grep -E 'cordon: (update|alert)' "$WORK/app.log" | tail -1))"
+wait_log "cordon: update installed, opening the new version" 60 && ok "from the menu: the update is installed" || ko "the update was not installed ($(grep -E 'cordon: (update|alert)' "$WORK/app.log" | tail -1))"
 offer="$(grep "^cordon: alert: Cordon $NEW is available" "$WORK/app.log" || true)"
-[[ "$offer" == *"• A version made to test updates."*"You have $OLD. Cordon checks the update's signature, replaces itself and opens again. [Install, Later]" ]] \
+[[ "$offer" == *"• A version made to test updates."*"You have $OLD. Cordon checks the update's signature, replaces itself and opens again. Choose Later, and Cordon installs it by itself later on, when no phone is plugged in. [Install, Later]" ]] \
   && ok "it was offered with its notes, Install or Later" || ko "unexpected offer: $offer"
-for _ in $(seq 100); do kill -0 "$old_pid" 2>/dev/null || break; sleep 0.1; done
-kill -0 "$old_pid" 2>/dev/null && ko "the old version did not quit" || ok "the old version quit"
-wait "$old_pid" 2>/dev/null || true
-app_pid=""
-check "the copy is now" "$(read_plist "$INSTALLED" CFBundleShortVersionString) ($(read_plist "$INSTALLED" CFBundleVersion))" "$NEW ($NEW_BUILD)"
-check "its code directory hash is the announced one" "$(cdhashes "$INSTALLED")" "$NEW_HASHES"
-diff -r "$INSTALLED" "$WORK/new/Cordon.app" > /dev/null && codesign --verify --deep --strict "$INSTALLED" 2>/dev/null \
-  && ok "it is the new build, file for file, and its signature is valid" || ko "the installed copy is not the new build"
-[ -z "$(xattr -r "$INSTALLED" 2>/dev/null | grep com.apple.quarantine || true)" ] && [ "$(ls -A "$WORK/installed")" = "Cordon.app" ] \
-  && ok "not quarantined, and the old app is gone" || ko "quarantine, or something left beside the app: $(ls -A "$WORK/installed")"
-new_pid=""
-for _ in $(seq 100); do new_pid="$(running "$EXE" | grep -vx "$old_pid" | head -1 || true)"; [ -n "$new_pid" ] && break; sleep 0.1; done
-if [ -n "$new_pid" ]; then
-  ok "the new version opened"
-  for _ in $(seq 100); do grep -q "\"agent\":\"Cordon-mac/$NEW\"" "$WORK/requests.log" && break; sleep 0.1; done
-  grep -q "\"path\":\"$REPO_PATH/latest/download/update.json\".*\"agent\":\"Cordon-mac/$NEW\"" "$WORK/requests.log" \
-    && ok "it is $NEW that runs: it asked the server in its turn" || ko "the new version made no check"
-  kill "$new_pid" 2>/dev/null || true
-else
-  ko "the new version did not open"
-fi
+after_install "$app_pid"
+
+# 7. The update by itself. The old build again, and a phone that is unplugged after 10 seconds.
+rm -rf "$INSTALLED"
+ditto "$WORK/old/Cordon.app" "$INSTALLED"
+serve good
+start_app --debug-menu --debug-phone 10
+wait_log "cordon: update check: $NEW ($NEW_BUILD) is available" 8 && sleep 2 && [ "$(requests "/asset/cordon-mac")" = 0 ] && ! grep -q "cordon: the test phone is unplugged" "$WORK/app.log" \
+  && ok "by itself: found, and nothing downloaded while the phone is plugged in" || ko "by itself: the zip was downloaded under a phone, or the check was late ($(tail -1 "$WORK/app.log"))"
+wait_log "cordon: the test phone is unplugged" 15 && sleep 5 && [ "$(requests "/asset/cordon-mac")" = 0 ] \
+  && ok "by itself: not in the seconds after the phone is unplugged, in case it comes back" || ko "by itself: the zip was asked for at once"
+wait_log "cordon: update installed, opening the new version" 60 \
+  && ok "by itself: installed once the phone has been gone a little while" || ko "by itself: not installed ($(grep -E 'cordon: (update|alert|the test)' "$WORK/app.log" | tail -1))"
+grep -q "^cordon: alert:" "$WORK/app.log" && ko "by itself: an alert came up" || ok "by itself: no question, no alert"
+after_install "$app_pid"
 
 # Whatever happened above, a Cordon installed in /Applications is as it was.
 if [ -n "$system_cdhash" ]; then

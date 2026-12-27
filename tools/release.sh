@@ -112,7 +112,7 @@ codesign --verify --deep --strict "$APP" || fail "invalid code signature"
 # Info.plist, launch arguments) must not exist in what is published.
 [ -z "$(plist "$APP" CordonUpdateTest)" ] || fail "the app's Info.plist names a test key"
 for binary in "$APP/Contents/MacOS/Cordon" "$SERVICE/Contents/MacOS/CordonUpdater"; do
-  [ "$(strings -a "$binary" | grep -cE 'CordonUpdateTest|debug-update|debug-play|debug-menu|debug-events' || true)" = 0 ] || fail "a test override is compiled in $(basename "$binary")"
+  [ "$(strings -a "$binary" | grep -cE 'CordonUpdateTest|debug-update|debug-play|debug-menu|debug-events|debug-phone|Test phone' || true)" = 0 ] || fail "a test override is compiled in $(basename "$binary")"
 done
 ZIP="$OUT/cordon-mac-$VERSION.zip"
 # Without extended attributes (macOS puts one on every file it builds): ditto would store them as

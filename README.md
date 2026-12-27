@@ -42,7 +42,7 @@ The protocol: [docs/PROTOCOL.md](docs/PROTOCOL.md). The code on one page: [ARCHI
 
 **Android** (Android 12 or later, no Google services needed): install with [Obtainium](https://github.com/ImranR98/Obtainium): add an app, paste `https://github.com/sidalidev/cordon`, and install. Obtainium also brings the updates, since the app cannot go online to fetch them. Or download `cordon-<version>.apk` from the [latest release](https://github.com/sidalidev/cordon/releases/latest) and check it against its `.sha256` file and the signing certificate in [SECURITY.md](SECURITY.md).
 
-**Mac** (macOS 14 or later, Apple silicon): download `cordon-mac-<version>.zip` from the [latest release](https://github.com/sidalidev/cordon/releases/latest), unzip it and move `Cordon.app` to Applications. It lives in the menu bar (no Dock icon) and updates itself ([docs/UPDATES.md](docs/UPDATES.md)). It is signed ad hoc (no Apple Developer ID yet): if macOS says it cannot check the app, open System Settings, Privacy & Security, and choose Open Anyway.
+**Mac** (macOS 14 or later, Apple silicon): download `cordon-mac-<version>.zip` from the [latest release](https://github.com/sidalidev/cordon/releases/latest), unzip it and move `Cordon.app` to Applications. It lives in the menu bar (no Dock icon) and updates itself, when no phone is plugged in ([docs/UPDATES.md](docs/UPDATES.md)). It is signed ad hoc (no Apple Developer ID yet): if macOS says it cannot check the app, open System Settings, Privacy & Security, and choose Open Anyway.
 
 Then plug the phone in and unlock it:
 

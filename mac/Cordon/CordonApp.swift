@@ -33,10 +33,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var terminated: DispatchSourceSignal?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Updater.shared.noteLaunch()
         let status = StatusItemController(model: model)
         statusItem = status
-        model.onChange = { [weak status] in status?.refresh() }
+        // A newer version waits for the last phone to be unplugged (Updater.phonesLeft).
+        model.onChange = { [weak status, weak model] in
+            status?.refresh()
+            if model?.phones.isEmpty ?? false { Updater.shared.phonesLeft() }
+        }
         model.onNewPhone = { [weak self] phone in self?.ask(about: phone) }
+        Updater.shared.phonePluggedIn = { [weak model] in !(model?.phones.isEmpty ?? true) }
         #if DEBUG
         // `Cordon --debug-events` prints what the core reports and asks nothing (tools/e2e.sh).
         if CommandLine.arguments.contains("--debug-events") {
@@ -47,6 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let phones = model.phones.map { "\($0.name)=\($0.state.rawValue)" }.joined(separator: ", ")
                 print("cordon: \(model.statusText) [\(phones)] up \(model.up) down \(model.down)")
                 fflush(stdout)
+                if model.phones.isEmpty { Updater.shared.phonesLeft() }
             }
         }
         // `Cordon --debug-menu` prints the menu as it would open, at launch and after each check
@@ -58,6 +65,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             Updater.shared.debugChecked = menu
             menu()
+        }
+        // `Cordon --debug-phone [seconds]` shows a phone that shares, for that long or for good,
+        // without the core: an update waits for it to be unplugged (mac/tools/e2e-update.sh).
+        if let flag = CommandLine.arguments.firstIndex(of: "--debug-phone") {
+            let phone = { (state: String) in "{\"event\":\"phone\",\"key\":\"debug\",\"name\":\"Test phone\",\"state\":\"\(state)\"}" }
+            model.debugPlay(phone("sharing"))
+            if flag + 1 < CommandLine.arguments.count, let seconds = Double(CommandLine.arguments[flag + 1]) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak model] in
+                    print("cordon: the test phone is unplugged")
+                    fflush(stdout)
+                    model?.debugPlay(phone("gone"))
+                }
+            }
         }
         // `Cordon --debug-play` reads on its standard input what the core would report, one JSON
         // event per line, and `yes KEY` or `no KEY` for what the user would answer. It prints the

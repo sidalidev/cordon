@@ -52,6 +52,36 @@ final class UpdateTests: XCTestCase {
         XCTAssertTrue(Update.checkDue(now: now, lastCheck: ago(-500), lastAttempt: ago(-500)))
     }
 
+    func testANewerVersionInstallsItselfOnlyWhenNoPhoneIsPluggedIn() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        func ago(_ seconds: TimeInterval) -> Date { now.addingTimeInterval(-seconds) }
+        XCTAssertTrue(Update.installsItself(automatic: true, phonePluggedIn: false, refused: false, now: now, heldAt: nil))
+        // Never under a phone, and never when Update Automatically is off.
+        XCTAssertFalse(Update.installsItself(automatic: true, phonePluggedIn: true, refused: false, now: now, heldAt: nil))
+        XCTAssertFalse(Update.installsItself(automatic: false, phonePluggedIn: false, refused: false, now: now, heldAt: nil))
+        // A refused download is not asked for again by itself.
+        XCTAssertFalse(Update.installsItself(automatic: true, phonePluggedIn: false, refused: true, now: now, heldAt: ago(90_000)))
+        // One that failed, or was put off, is tried again an hour later, not before. A clock set back does not stop it.
+        XCTAssertFalse(Update.installsItself(automatic: true, phonePluggedIn: false, refused: false, now: now, heldAt: ago(3_599)))
+        XCTAssertTrue(Update.installsItself(automatic: true, phonePluggedIn: false, refused: false, now: now, heldAt: ago(3_600)))
+        XCTAssertTrue(Update.installsItself(automatic: true, phonePluggedIn: false, refused: false, now: now, heldAt: ago(-500)))
+    }
+
+    func testAnUpdateIsNamedOnceAndOnlyAnUpdate() {
+        XCTAssertEqual(Update.updatedTo(installed: "0.1.2", lastRun: "0.1.1"), "0.1.2")
+        XCTAssertEqual(Update.updatedTo(installed: "0.2.0", lastRun: "0.1.9"), "0.2.0")
+        // A first launch, the same version again, and a return to an older one say nothing.
+        XCTAssertNil(Update.updatedTo(installed: "0.1.2", lastRun: nil))
+        XCTAssertNil(Update.updatedTo(installed: "0.1.2", lastRun: "0.1.2"))
+        XCTAssertNil(Update.updatedTo(installed: "0.1.1", lastRun: "0.1.2"))
+    }
+
+    func testTheReleasePageIsOnGitHub() {
+        XCTAssertEqual(Update.releasePage(version: "0.1.2")?.absoluteString, "https://github.com/sidalidev/cordon/releases/tag/v0.1.2")
+        XCTAssertNil(Update.releasePage(version: "0.1.2/../../evil"))
+        XCTAssertNil(Update.releasePage(version: ""))
+    }
+
     func testNotesLoseTheirMarkdownForTheAlert() {
         XCTAssertEqual(Update.plainNotes("\n**New**\n\n- The Mac app updates itself.\n- `ping` does not answer.\n"),
                        "New\n\n• The Mac app updates itself.\n• ping does not answer.")

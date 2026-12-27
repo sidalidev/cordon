@@ -15,7 +15,7 @@ Cordon has no account and no server. There is nobody to send your data to.
 ## What is kept
 
 - **On the phone**: one setting, whether Android's question about notifications was already put. No history, no log of traffic. The app is left out of Android backups and device transfers.
-- **On the Mac**: the list of phones you chose to share with, each as a hash of its USB serial number (the serial number itself is not kept), and whether to check for updates. No history, no log of traffic.
+- **On the Mac**: the list of phones you chose to share with, each as a hash of its USB serial number (the serial number itself is not kept), whether to update automatically, and the version of Cordon that ran last, to say once in the menu that an update happened. No history, no log of traffic.
 - **In memory, while sharing**: two counters, bytes received and bytes sent, shown on both screens and forgotten when sharing stops.
 
 Debug output exists for developers. It is off unless the computer's app is started with `CORDON_VERBOSE` set, it goes to the terminal that started it, and it names the addresses the phone talks to.
@@ -24,7 +24,7 @@ Debug output exists for developers. It is off unless the computer's app is start
 
 **Android**: the app cannot go online, so it does not check for updates. Obtainium, or you, fetch new versions from GitHub.
 
-**Mac**: the app asks GitHub for the latest release, at launch and once a day, unless you turn off Update Automatically in its menu. The request carries no identifier: no cookie, no device or installation number. GitHub sees the address it comes from, as for any request. How an update is checked before it is installed: [docs/UPDATES.md](docs/UPDATES.md).
+**Mac**: the app asks GitHub for the latest release, at launch and once a day, and installs a newer one by itself when no phone is plugged in, unless you turn off Update Automatically in its menu. The requests carry no identifier: no cookie, no device or installation number. GitHub sees the address it comes from, as for any request. How an update is checked before it is installed: [docs/UPDATES.md](docs/UPDATES.md).
 
 ## Permissions
 

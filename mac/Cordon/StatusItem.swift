@@ -1,4 +1,5 @@
 import AppKit
+import CordonUpdate
 
 /// The menu bar icon and its menu. The menu is rebuilt each time it opens, from the model.
 @MainActor
@@ -69,8 +70,15 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.addItem(action("Quit Cordon", #selector(quit), key: "q"))
     }
 
-    /// Updates (docs/UPDATES.md): the newer version once one is known, a check on demand, and the
-    /// switch of the daily check. An update that is on its way takes the place of the offer.
+    /// The menu showed which version an update brought: it is not said again.
+    func menuDidClose(_ menu: NSMenu) {
+        Updater.shared.noticed()
+    }
+
+    /// Updates (docs/UPDATES.md): the newer version once one is known, and why it did not install
+    /// by itself if its download was refused; a check on demand, and the switch of automatic
+    /// updates. An update that is on its way takes the place of the offer. The first time the menu
+    /// opens after an update, it names the version that is now installed.
     private func addUpdateItems() {
         let updater = Updater.shared
         switch updater.state {
@@ -83,6 +91,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
                 let offer = action("Update to Cordon \(release.version)…", #selector(offerUpdate))
                 offer.isEnabled = updater.state == .idle
                 menu.addItem(offer)
+                if let why = updater.refusal { menu.addItem(info(why, symbol: nil)) }
+            } else if let version = updater.updatedTo {
+                menu.addItem(info("Updated to Cordon \(version)", symbol: nil))
+                menu.addItem(action("What's New…", #selector(whatsNew)))
             }
         }
         let check = action(updater.state == .checking ? "Checking for Updates…" : "Check for Updates…", #selector(checkForUpdates))
@@ -139,6 +151,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     @objc private func offerUpdate() { Updater.shared.offer() }
     @objc private func checkForUpdates() { Updater.shared.check(manual: true) }
     @objc private func toggleAutomaticUpdates() { Updater.shared.automatic.toggle() }
+
+    @objc private func whatsNew() {
+        if let url = Update.releasePage(version: Updater.installedVersion) { NSWorkspace.shared.open(url) }
+    }
 
     @objc private func openPhoneApp() {
         if let url = URL(string: Links.releases) { NSWorkspace.shared.open(url) }

@@ -85,6 +85,32 @@ public enum Update {
         return true
     }
 
+    // MARK: When to install
+
+    /// Whether a newer version installs by itself now. Only when Update Automatically is on, and
+    /// never under a phone: one that is plugged in would lose its connection for an update nobody
+    /// asked for at that moment. A download that was refused is not asked for again by itself (it
+    /// would be refused again). `heldAt`: when an install last failed, or was put off with Later:
+    /// not by itself again within the hour.
+    public static func installsItself(automatic: Bool, phonePluggedIn: Bool, refused: Bool, now: Date, heldAt: Date?) -> Bool {
+        guard automatic, !phonePluggedIn, !refused else { return false }
+        if let heldAt, (0..<retry).contains(now.timeIntervalSince(heldAt)) { return false }
+        return true
+    }
+
+    /// The version to name once in the menu after an update: the installed one, when the version
+    /// that ran before it was older. Nothing on a first launch, nor after a return to an older version.
+    public static func updatedTo(installed: String, lastRun: String?) -> String? {
+        guard let lastRun, compare(lastRun, installed) < 0 else { return nil }
+        return installed
+    }
+
+    /// The page of a version on GitHub, with what is new in it.
+    public static func releasePage(version: String) -> URL? {
+        guard version.wholeMatch(of: /[0-9]+(\.[0-9]+){0,3}/) != nil else { return nil }
+        return URL(string: "\(origin)/\(repository)/releases/tag/v\(version)")
+    }
+
     // MARK: Versions
 
     /// Compares "x.y.z" versions part by part (a missing part is 0, a suffix after "-" or "+" is ignored).

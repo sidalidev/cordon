@@ -2,6 +2,21 @@
 
 What changed for the people who use Cordon. The technical history is in the commits.
 
+## 0.1.2
+
+**Improved**
+
+- The Mac app installs its updates by itself, as soon as no phone is plugged in: no question, no window. Until now a newer version waited for a click in the menu. The first time the menu opens after an update, it names the version that is installed, with a link to what is new.
+- While a phone is plugged in, the menu still offers the update to whoever wants it at once, and says that the phone loses its connection for a moment.
+- Nothing changes in the Android app: its 0.1.2 only keeps the same number as the Mac's.
+
+**Known issues**
+
+- While Cordon shares, another VPN app on the phone is disconnected: Android runs one at a time.
+- `ping` does not answer through the cable.
+- With USB debugging on, `adb` stops answering while the phone is in accessory mode.
+- Apple silicon Macs only for now.
+
 ## 0.1.1
 
 **Improved**
