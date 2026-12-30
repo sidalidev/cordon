@@ -61,7 +61,17 @@ pub fn is_accessory(device: &DeviceInfo) -> bool {
 }
 
 pub fn may_be_a_phone(device: &DeviceInfo) -> bool {
-    !is_accessory(device) && PHONE_VENDORS.contains(&device.vendor_id())
+    !is_accessory(device) && PHONE_VENDORS.contains(&device.vendor_id()) && looks_like_a_phone(device.class(), device.interfaces().map(|interface| interface.class()))
+}
+
+/// Phone makers also sell mice, keyboards, screens and headsets, under the same USB vendor. What
+/// a device says it is tells those apart before anything is sent to it: no phone shows up as a
+/// hub, or with the kind of interface keyboards and mice have (HID). Anything else from a phone
+/// maker is still taken for a phone, and so is a device that says nothing about its interfaces.
+fn looks_like_a_phone(device_class: u8, interfaces: impl Iterator<Item = u8>) -> bool {
+    const HID: u8 = 0x03;
+    const HUB: u8 = 0x09;
+    device_class != HUB && interfaces.into_iter().all(|class| class != HID && class != HUB)
 }
 
 /// The accessory protocol version the device speaks, or `None` when it does not.
@@ -116,4 +126,29 @@ pub async fn open(device: &DeviceInfo) -> io::Result<(UsbIn, UsbOut)> {
     let from_phone = interface.endpoint::<Bulk, In>(bulk_in)?;
     let to_phone = interface.endpoint::<Bulk, Out>(bulk_out)?;
     Ok((UsbIn::new(from_phone, interface), UsbOut(to_phone)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn phones_are_told_from_the_other_things_their_makers_sell() {
+        // File transfer and debugging, tethering, photos, sound, a camera: a phone in one of its modes.
+        assert!(looks_like_a_phone(0, [0xff, 0xff].into_iter()));
+        assert!(looks_like_a_phone(0, [0x06, 0xff].into_iter()));
+        assert!(looks_like_a_phone(0xef, [0xe0, 0x0a].into_iter()));
+        assert!(looks_like_a_phone(0, [0x06].into_iter()));
+        assert!(looks_like_a_phone(0, [0x01, 0x01].into_iter()));
+        assert!(looks_like_a_phone(0xef, [0x0e, 0x0e].into_iter()));
+        // Nothing known about it: asked, as before.
+        assert!(looks_like_a_phone(0, std::iter::empty()));
+
+        // A mouse, a keyboard with its media keys, a headset with buttons, a screen's hub.
+        assert!(!looks_like_a_phone(0, [0x03].into_iter()));
+        assert!(!looks_like_a_phone(0, [0x03, 0x03, 0x03].into_iter()));
+        assert!(!looks_like_a_phone(0, [0x01, 0x01, 0x03].into_iter()));
+        assert!(!looks_like_a_phone(0x09, [0x09].into_iter()));
+        assert!(!looks_like_a_phone(0, [0x09].into_iter()));
+    }
 }

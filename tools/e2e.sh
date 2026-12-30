@@ -20,6 +20,12 @@ avd=""
 work=$(mktemp -d)
 pids=()
 cleanup() {
+  # An emulator that was already running is left as it usually is: Wi-Fi and mobile data on.
+  if [ -n "${serial:-}" ]; then
+    "$adb" -s "$serial" shell svc wifi enable >/dev/null 2>&1 || true
+    "$adb" -s "$serial" shell svc data enable >/dev/null 2>&1 || true
+    "$adb" -s "$serial" reverse --remove "tcp:$port" >/dev/null 2>&1 || true
+  fi
   for pid in "${pids[@]:-}"; do kill "$pid" 2>/dev/null || true; done
   rm -rf "$work"
 }
@@ -42,6 +48,15 @@ for _ in $(seq 1 90); do
 done
 [ -n "$serial" ] || { echo "FAIL: no emulator"; exit 1; }
 emu() { "$adb" -s "$serial" "$@"; }
+
+# An emulator that has just started comes up on its mobile network and moves to Wi-Fi a little
+# later. Android then closes whatever was opened on the first one, the test cable included, which
+# reads as an unplugged cable in the middle of the checks. So it is put on Wi-Fi alone first.
+on_wifi() { emu shell ip route get 1.1.1.1 2>/dev/null | grep -q 'dev wlan'; }
+emu shell svc wifi enable
+emu shell svc data disable
+for _ in $(seq 1 45); do on_wifi && break; sleep 2; done
+on_wifi || { echo "FAIL: the emulator has no Wi-Fi"; exit 1; }
 
 core/target/debug/cordon test-listen "$port" >"$work/core.log" 2>&1 &
 core=$!
@@ -81,8 +96,16 @@ if curl -g -6 -s -m 4 -o /dev/null "http://[2606:4700:4700::1111]/" 2>/dev/null;
 else
   echo "skip  TCP to an IPv6 address: this computer has no IPv6"
 fi
-bytes=$(emu shell "timeout 40 sh -c '(printf \"GET /__down?bytes=5000000 HTTP/1.0\r\nHost: speed.cloudflare.com\r\n\r\n\"; sleep 20) | toybox nc speed.cloudflare.com 80 | head -c 5000200 | wc -c'" | tr -d '\r ')
-[ "${bytes:-0}" -ge 5000000 ] && check "a 5 MB download arrives whole" ok || check "a 5 MB download arrives whole" "got ${bytes:-0} bytes"
+# The site sends the 5 MB and, as the phone is slow to hang up, drops the connection a moment
+# later. The cable is slower than the computer's own connection, so the end of the answer is
+# still on its way when that happens: it must arrive all the same. Three times, since whether it
+# shows depends on which of the two is ahead.
+short=""
+for _ in 1 2 3; do
+  bytes=$(emu shell "timeout 40 sh -c '(printf \"GET /__down?bytes=5000000 HTTP/1.0\r\nHost: speed.cloudflare.com\r\n\r\n\"; sleep 12) | toybox nc speed.cloudflare.com 80 | head -c 5000200 | wc -c'" | tr -d '\r ')
+  [ "${bytes:-0}" -ge 5000000 ] || short="$short ${bytes:-0}"
+done
+[ -z "$short" ] && check "5 MB downloads arrive whole, three times" ok || check "5 MB downloads arrive whole, three times" "got$short bytes"
 
 # The computer's side forgets the session, as its program does when it is restarted with the cable
 # still plugged in. The phone still has its tunnel: it must find out, and start over.
@@ -145,13 +168,92 @@ sleep 3
 [ "$(sessions)" -gt "$before" ] && stopped_by "the tile in Quick Settings stops it too" "Cordon(, [A-Za-z ]+)?" || check "the tile in Quick Settings stops it too" "sharing did not start again"
 emu shell cmd statusbar collapse >/dev/null 2>&1 || true
 
+# A cable that fails one way only: what the phone sends is refused while what the computer sends
+# still arrives. The app must not wait on such a cable for ever: it lets go of it, takes it again
+# and asks for a new tunnel.
+taken() { emu logcat -d -s Cordon:I | grep -c 'taking it again' || true; }
+before=$(sessions)
+emu shell am start -n dev.sidali.cordon/.MainActivity --ei test_port "$port" --ei test_refuse 5 >/dev/null
+for _ in $(seq 1 15); do [ "$(sessions)" -gt "$before" ] && break; sleep 1; done
+first=$(sessions)
+for _ in $(seq 1 45); do
+  [ "$(taken)" -ge 1 ] && [ "$(sessions)" -gt "$first" ] && break
+  emu shell "toybox nc -w 1 1.1.1.1 80 </dev/null >/dev/null 2>&1" || true
+  sleep 1
+done
+if [ "$first" -gt "$before" ] && [ "$(taken)" -ge 1 ] && [ "$(sessions)" -gt "$first" ]; then
+  check "a cable that fails one way is taken again, and sharing comes back" ok
+else
+  check "a cable that fails one way is taken again, and sharing comes back" "taken again $(taken) times, $(sessions) sessions (was $before, then $first)"
+fi
+sleep 4
+through=$(received)
+line=$(head_of 1.1.1.1 one.one.one.one)
+sleep 2
+case "$line" in
+  HTTP/1.*) [ "$(received)" -gt "${through:-0}" ] && check "and traffic goes through it" ok || check "and traffic goes through it" "the answer came another way" ;;
+  *) check "and traffic goes through it" "got '$line'" ;;
+esac
+
 emu shell am force-stop dev.sidali.cordon
+
+# A phone with neither Wi-Fi nor mobile data, which is what the cable is for. The emulator's own
+# network carried the test cable until now, so the cable moves to adb itself, which needs neither.
+# What Android tells apps about the network is printed (Probe.kt): this app goes through the
+# tunnel like any other, and is told what they are told.
+told() {
+  emu shell am broadcast -n dev.sidali.cordon/.Probe >/dev/null
+  sleep 1
+  emu logcat -d -s Cordon:I | sed -n 's/.*probe: //p' | tail -1
+}
+emu reverse "tcp:$port" "tcp:$port" >/dev/null
+emu shell svc wifi disable
+for _ in $(seq 1 20); do emu shell dumpsys connectivity | grep -q 'Active default network: none' && break; sleep 1; done
+if emu shell dumpsys connectivity | grep -q 'Active default network: none'; then
+  before=$(sessions)
+  emu shell am start -n dev.sidali.cordon/.MainActivity --ei test_port "$port" --es test_host 127.0.0.1 >/dev/null
+  for _ in $(seq 1 20); do [ "$(sessions)" -gt "$before" ] && break; sleep 1; done
+  sleep 4
+  through=$(received)
+  line=$(head_of 1.1.1.1 one.one.one.one)
+  sleep 2
+  case "$line" in
+    HTTP/1.*) [ "$(received)" -gt "${through:-0}" ] && check "a phone with neither Wi-Fi nor mobile data uses the computer's Internet" ok || check "a phone with neither Wi-Fi nor mobile data uses the computer's Internet" "the answer came another way" ;;
+    *) check "a phone with neither Wi-Fi nor mobile data uses the computer's Internet" "got '$line'" ;;
+  esac
+  line=$(head_of example.com example.com)
+  case "$line" in HTTP/1.*) check "and looks names up through it" ok ;; *) check "and looks names up through it" "got '$line'" ;; esac
+  echo "note  Android tells apps, with the cable alone: $(told)"
+
+  # Mobile data turned on while the cable shares: Android then has a network of the phone's own
+  # to tell apps about, and the traffic must stay on the cable.
+  emu shell svc data enable
+  for _ in $(seq 1 30); do emu shell dumpsys connectivity | grep -q 'Active default network: [0-9]' && break; sleep 1; done
+  sleep 4
+  echo "note  Android tells apps, with mobile data on too: $(told)"
+  through=$(received)
+  line=$(head_of 1.1.1.1 one.one.one.one)
+  sleep 2
+  case "$line" in
+    HTTP/1.*) [ "$(received)" -gt "${through:-0}" ] && check "with mobile data turned on, the traffic stays on the cable" ok || check "with mobile data turned on, the traffic stays on the cable" "the answer came another way" ;;
+    *) check "with mobile data turned on, the traffic stays on the cable" "got '$line'" ;;
+  esac
+  emu shell am force-stop dev.sidali.cordon
+else
+  check "a phone with neither Wi-Fi nor mobile data uses the computer's Internet" "the emulator kept a network of its own"
+fi
 
 if [ "$fail" != 0 ]; then
   echo "--- what the core said"
   grep -v '"event":"traffic"' "$work/core.log" | tail -8 || true
   echo "--- what the app said"
   emu logcat -d -s Cordon:I AndroidRuntime:E | tail -12 || true
+fi
+# To look into a failure: CORDON_E2E_KEEP=<folder> keeps what the core printed and the phone's log.
+if [ -n "${CORDON_E2E_KEEP:-}" ]; then
+  mkdir -p "$CORDON_E2E_KEEP"
+  cp "$work/core.log" "$CORDON_E2E_KEEP/core.log"
+  emu logcat -d -v threadtime >"$CORDON_E2E_KEEP/logcat.txt" 2>/dev/null || true
 fi
 [ "$fail" = 0 ] && echo "End to end: all checks passed" || echo "End to end: FAILED"
 exit "$fail"

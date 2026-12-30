@@ -45,6 +45,9 @@ class LinkService : VpnService() {
     /** The next try at opening the cable, while it is not free yet. */
     private var opening: Runnable? = null
 
+    /** What the service was last started with: a debug build's test cable is opened from it. */
+    private var startedWith: Intent? = null
+
     private val detached = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = stop(Link.State.Off)
     }
@@ -89,22 +92,31 @@ class LinkService : VpnService() {
             startForeground(NOTIFICATION, notification)
         }
         if (session != null || opening != null) return
-        open(intent, tries = 0)
+        startedWith = intent
+        open(intent, tries = 0, renewing = false)
     }
 
     /**
-     * Opens the cable and starts the session. Right after a Stop the cable is not free yet: the
-     * thread that was reading it lets go when the computer's next PING arrives, two seconds later
-     * at most. Until then Android refuses to open it again, so it is tried a few times.
+     * Opens the cable and starts the session. The cable is not always free: right after a Stop,
+     * or after a cable that failed, the thread that was reading it only lets go when the computer
+     * next says something, and until then Android refuses to open it again. So it is tried again,
+     * often at first, then every couple of seconds for as long as the cable is plugged in.
+     *
+     * [renewing]: a cable that was in use is taken again. If it is gone by now, it was unplugged,
+     * which is not a failure.
      */
-    private fun open(intent: Intent?, tries: Int) {
+    private fun open(intent: Intent?, tries: Int, renewing: Boolean) {
         opening = null
-        val cable = TestCable.open(this, intent) ?: openAccessory()
-        if (cable == null) {
-            if (tries >= OPEN_TRIES || !ShareTile.plugged(this)) return stop(Link.State.Failed(Link.Reason.Cable))
-            Link.state.value = Link.State.Waiting
-            opening = Runnable { open(intent, tries + 1) }.also { main.postDelayed(it, OPEN_AGAIN_MS) }
-            return
+        val cable = TestCable.open(this, intent) ?: when (val found = openAccessory()) {
+            is Found.Open -> found.cable
+            Found.Absent -> return stop(if (renewing) Link.State.Off else Link.State.Failed(Link.Reason.Cable))
+            Found.Busy -> {
+                Link.state.value = Link.State.Waiting
+                getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(Link.State.Waiting))
+                val wait = if (tries < OPEN_TRIES) OPEN_AGAIN_MS else OPEN_LATER_MS
+                opening = Runnable { open(intent, tries + 1, renewing) }.also { main.postDelayed(it, wait) }
+                return
+            }
         }
         Link.received.set(0)
         Link.sent.set(0)
@@ -112,12 +124,41 @@ class LinkService : VpnService() {
         show(Link.State.Waiting)
     }
 
+    /** What became of asking Android for the pipe to the computer. */
+    private sealed interface Found {
+        class Open(val cable: Cable) : Found
+
+        /** The cable is there and this app may use it, but it does not open yet. */
+        data object Busy : Found
+
+        /** No computer running Cordon on the cable, or one this app was not given. */
+        data object Absent : Found
+    }
+
     /** The pipe to the computer Android granted this app when the cable was plugged in. */
-    private fun openAccessory(): Cable? {
+    private fun openAccessory(): Found {
         val usb = getSystemService(UsbManager::class.java)
-        val accessory = usb.accessoryList?.firstOrNull { it.manufacturer == MANUFACTURER && it.model == MODEL } ?: return null
-        if (!usb.hasPermission(accessory)) return null
-        return runCatching { usb.openAccessory(accessory) }.getOrNull()?.let(::UsbCable)
+        val accessory = usb.accessoryList?.firstOrNull { it.manufacturer == MANUFACTURER && it.model == MODEL } ?: return Found.Absent
+        if (!usb.hasPermission(accessory)) return Found.Absent
+        return runCatching { usb.openAccessory(accessory) }.getOrNull()?.let { Found.Open(UsbCable(it)) } ?: Found.Busy
+    }
+
+    /**
+     * A cable that failed while it is still plugged in is let go and taken again, and the
+     * computer is asked for a new tunnel. Without this, a cable that only fails one way would
+     * leave the other thread waiting on it for ever. Called on the main thread.
+     */
+    private fun renew(failed: Session) {
+        if (session !== failed) return
+        if (!failed.plugged) return stop(Link.State.Off)
+        Log.i(TAG, "the cable failed, taking it again")
+        failed.close()
+        session = null
+        Link.state.value = Link.State.Waiting
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(Link.State.Waiting))
+        // A cable that fails as soon as it is taken is not taken again in a tight loop.
+        val wait = if (SystemClock.elapsedRealtime() - failed.startedAt < RENEW_PACE_MS) OPEN_LATER_MS else 0L
+        opening = Runnable { open(startedWith, tries = 0, renewing = true) }.also { main.postDelayed(it, wait) }
     }
 
     private fun stop(state: Link.State) {
@@ -171,6 +212,11 @@ class LinkService : VpnService() {
 
         @Volatile private var running = true
         @Volatile private var lastHeard = SystemClock.elapsedRealtime()
+
+        val startedAt = SystemClock.elapsedRealtime()
+
+        /** Whether the cable, after a failure, may still be there to be taken again. */
+        val plugged: Boolean get() = cable.plugged
 
         /** When the computer was last asked for a tunnel. */
         @Volatile private var helloSentAt = 0L
@@ -304,8 +350,8 @@ class LinkService : VpnService() {
             } catch (error: IOException) {
                 Log.i(TAG, "cable closed while reading: ${error.message}")
             }
-            // The cable is gone.
-            if (running) main.post { stop(Link.State.Off) }
+            // The cable is gone, or it failed: one that is still plugged in is taken again.
+            if (running) main.post { if (session === this) renew(this) }
         }
 
         private fun writeLoop() {
@@ -329,7 +375,8 @@ class LinkService : VpnService() {
                         else -> null
                     }
                     if (message != null) {
-                        cable.write(transfer, Frames.finish(transfer, Frames.push(transfer, 0, message, 0, message.size)))
+                        // A HELLO the cable refused is said again as soon as it takes something.
+                        if (!send(transfer, Frames.finish(transfer, Frames.push(transfer, 0, message, 0, message.size))) && message[0] == Frames.HELLO) nextHelloAt = 0L
                         lastSent = now
                         continue
                     }
@@ -348,7 +395,7 @@ class LinkService : VpnService() {
                             if (length <= 0) break
                             Link.sent.addAndGet(length.toLong())
                             if (!Frames.fits(used, length)) {
-                                cable.write(transfer, Frames.finish(transfer, used))
+                                send(transfer, Frames.finish(transfer, used))
                                 used = 0
                             }
                             used = Frames.push(transfer, used, packet, 0, length)
@@ -356,7 +403,7 @@ class LinkService : VpnService() {
                             if (Os.poll(arrayOf(ready), 0) <= 0 || ready.revents.toInt() and OsConstants.POLLIN == 0) break
                         }
                         if (used > 0) {
-                            cable.write(transfer, Frames.finish(transfer, used))
+                            send(transfer, Frames.finish(transfer, used))
                             lastSent = SystemClock.elapsedRealtime()
                         }
                     } catch (_: ErrnoException) {
@@ -364,11 +411,36 @@ class LinkService : VpnService() {
                     }
                 }
             } catch (error: IOException) {
-                // The cable is gone: the reader reports it.
+                // The cable no longer takes anything. The reader may hear nothing of it: a cable
+                // can fail one way only. It is let go and taken again.
                 Log.i(TAG, "cable closed while writing: ${error.message}")
+                if (running) main.post { renew(this) }
             }
             runCatching { Os.close(wake[0]) }
             runCatching { Os.close(wake[1]) }
+        }
+
+        /** Transfers the cable refused in a row. Only the writer thread touches it. */
+        private var refused = 0
+
+        /**
+         * Sends a transfer. One the cable refuses is lost, like a packet on any network, and the
+         * cable is given a moment: it can fail for an instant and go on. After a few in a row it
+         * is given up for closed. Returns whether the transfer left.
+         */
+        private fun send(transfer: ByteArray, length: Int): Boolean {
+            try {
+                cable.write(transfer, length)
+                refused = 0
+                return true
+            } catch (error: IOException) {
+                if (!running) return false
+                refused += 1
+                if (refused >= WRITE_TRIES) throw error
+                Log.i(TAG, "the cable refused a transfer: ${error.message}")
+                SystemClock.sleep(WRITE_AGAIN_MS)
+                return false
+            }
         }
 
         private fun hello(): ByteArray {
@@ -411,9 +483,15 @@ class LinkService : VpnService() {
         private const val HELLO_PATIENCE_MS = 1_000L
         private const val WATCHDOG_MS = 1_000L
         private const val GOODBYE_MS = 300L
-        /** The cable is tried for a little longer than the computer takes to say PING. */
+        /** The cable is tried often for a little longer than the computer takes to say PING, then now and then. */
         private const val OPEN_TRIES = 12
         private const val OPEN_AGAIN_MS = 300L
+        private const val OPEN_LATER_MS = 2_000L
+        /** A cable that fails sooner than this after it was taken is given [OPEN_LATER_MS] before the next time. */
+        private const val RENEW_PACE_MS = 1_000L
+        /** Transfers in a row the cable may refuse, and the wait after each. */
+        private const val WRITE_TRIES = 5
+        private const val WRITE_AGAIN_MS = 1_000L
         private const val WAKE_BYTES = 64
 
         /** [extras]: what a debug build needs to use its test cable (TestCable). */

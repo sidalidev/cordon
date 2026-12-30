@@ -31,19 +31,17 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.removeAllItems()
         let sharing = !model.sharing.isEmpty
         let busy = model.phones.contains { $0.state == .waiting || $0.state == .asking }
-        let stalled = sharing || busy ? nil : model.stalled
-        let symbol = sharing ? "checkmark.circle.fill" : model.phones.isEmpty ? "cable.connector" : stalled != nil ? "exclamationmark.circle" : "ellipsis.circle"
+        let stalled = !sharing && !busy && !model.stalled.isEmpty
+        let symbol = sharing ? "checkmark.circle.fill" : model.phones.isEmpty ? "cable.connector" : stalled ? "exclamationmark.circle" : "ellipsis.circle"
         menu.addItem(info(model.statusText, symbol: symbol))
         if sharing {
             menu.addItem(info("Received \(Self.bytes(model.down)), sent \(Self.bytes(model.up))", symbol: nil))
         } else if model.phones.contains(where: { $0.state == .waiting }) {
             menu.addItem(info("Open Cordon on the phone, or install it first", symbol: nil))
             menu.addItem(action("Get Cordon for Android…", #selector(openPhoneApp)))
-        } else if let stalled {
+        } else if stalled {
             menu.addItem(info("Unlock the phone and check the cable", symbol: nil))
-            let again = action("Try Again", #selector(retry(_:)))
-            again.representedObject = stalled.key
-            menu.addItem(again)
+            menu.addItem(action("Try Again", #selector(retry)))
         } else if model.phones.isEmpty {
             menu.addItem(info("Plug in an Android phone and unlock it", symbol: nil))
         }
@@ -142,9 +140,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         if model.isAllowed(key) { model.stopSharing(with: key) } else { model.share(with: key) }
     }
 
-    @objc private func retry(_ sender: NSMenuItem) {
-        guard let key = sender.representedObject as? String else { return }
-        model.retry(key)
+    @objc private func retry() {
+        model.retry()
     }
 
     @objc private func toggleLogin() { LoginItem.set(!LoginItem.isOn) }

@@ -104,17 +104,75 @@ async fn tcp_flow(phone: IpStackTcpStream, counters: Arc<Counters>, resolver: Ar
     let Some(target) = destination(phone.peer_addr(), &resolver) else {
         return;
     };
-    let mut remote = match timeout(CONNECT_TIMEOUT, TcpStream::connect(target)).await {
+    let remote = match timeout(CONNECT_TIMEOUT, TcpStream::connect(target)).await {
         Ok(Ok(remote)) => remote,
         Ok(Err(error)) => return log::debug!("tcp {target}: {error}"),
         Err(_) => return log::debug!("tcp {target}: no answer"),
     };
     let _ = remote.set_nodelay(true);
-    let mut phone = Counted { inner: phone, counters };
-    let copied = tokio::io::copy_bidirectional_with_sizes(&mut phone, &mut remote, COPY, COPY).await;
-    log::debug!("tcp {target}: done, {copied:?}");
-    let _ = remote.shutdown().await;
-    let _ = phone.shutdown().await;
+    let phone = Counted { inner: phone, counters };
+    let carried = carry(phone, remote).await;
+    log::debug!("tcp {target}: done, {carried:?}");
+}
+
+/// Carries a connection both ways until it is over, and says how each way ended: what the phone
+/// sent, what it was sent.
+///
+/// A way that ends leaves the other one running: a connection closed on one side is still a
+/// connection. A way that fails ends the connection, but only once what it had already read has
+/// been handed over. A destination that sends its answer and then drops the connection, instead
+/// of closing it, is common: the answer must still reach the phone whole, however far behind the
+/// cable is.
+async fn carry<P, R>(phone: P, remote: R) -> (Option<io::Result<u64>>, Option<io::Result<u64>>)
+where
+    P: AsyncRead + AsyncWrite + Unpin,
+    R: AsyncRead + AsyncWrite + Unpin,
+{
+    let (mut from_phone, mut to_phone) = tokio::io::split(phone);
+    let (mut from_remote, mut to_remote) = tokio::io::split(remote);
+    let up = async move {
+        let sent = pump(&mut from_phone, &mut to_remote).await;
+        // The phone has no more to say: the destination is told, and may still answer.
+        if sent.is_ok() {
+            let _ = to_remote.shutdown().await;
+        }
+        sent
+    };
+    let down = async move {
+        let received = pump(&mut from_remote, &mut to_phone).await;
+        // Ended or dropped, everything the destination sent has been handed to the phone, which
+        // is told that this is all.
+        let _ = to_phone.shutdown().await;
+        received
+    };
+    tokio::pin!(up, down);
+    tokio::select! {
+        sent = &mut up => match sent {
+            Ok(_) => { let received = down.await; (Some(sent), Some(received)) }
+            Err(_) => (Some(sent), None),
+        },
+        received = &mut down => match received {
+            Ok(_) => { let sent = up.await; (Some(sent), Some(received)) }
+            Err(_) => (None, Some(received)),
+        },
+    }
+}
+
+/// Copies what `from` gives to `to` until `from` ends or fails. Each piece is written whole before
+/// the next one is read, so nothing that was read is ever left behind, and a slow `to` slows
+/// `from` down instead of piling data up.
+async fn pump<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(from: &mut R, to: &mut W) -> io::Result<u64> {
+    let mut piece = vec![0u8; COPY];
+    let mut total = 0u64;
+    loop {
+        let len = from.read(&mut piece).await?;
+        if len == 0 {
+            to.flush().await?;
+            return Ok(total);
+        }
+        to.write_all(&piece[..len]).await?;
+        total += len as u64;
+    }
 }
 
 async fn udp_flow(mut phone: IpStackUdpStream, counters: Arc<Counters>, resolver: Arc<Resolver>) {
@@ -211,6 +269,88 @@ mod tests {
 
     fn resolver() -> Resolver {
         Resolver::system()
+    }
+
+    /// A destination that sends an answer and then drops the connection instead of closing it,
+    /// as servers do when the other side is slow to hang up.
+    struct Resets {
+        left: Vec<u8>,
+    }
+
+    impl AsyncRead for Resets {
+        fn poll_read(mut self: Pin<&mut Self>, _cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
+            if self.left.is_empty() {
+                return Poll::Ready(Err(io::ErrorKind::ConnectionReset.into()));
+            }
+            let len = self.left.len().min(buf.remaining()).min(7000);
+            buf.put_slice(&self.left[..len]);
+            self.left.drain(..len);
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    impl AsyncWrite for Resets {
+        fn poll_write(self: Pin<&mut Self>, _cx: &mut Context<'_>, buf: &[u8]) -> Poll<io::Result<usize>> {
+            Poll::Ready(Ok(buf.len()))
+        }
+
+        fn poll_flush(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+
+        fn poll_shutdown(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    #[tokio::test]
+    async fn an_answer_arrives_whole_when_the_destination_drops_the_connection_after_it() {
+        const ANSWER: usize = 1_000_000;
+        // The phone's end takes what it is given slowly, as through a cable slower than the
+        // computer's own connection.
+        let (relay_side, mut phone_side) = tokio::io::duplex(4096);
+        let remote = Resets { left: vec![7u8; ANSWER] };
+        let carrying = tokio::spawn(carry(relay_side, remote));
+        let mut got = 0usize;
+        let mut chunk = vec![0u8; 16 * 1024];
+        loop {
+            match phone_side.read(&mut chunk).await {
+                Ok(0) | Err(_) => break,
+                Ok(len) => got += len,
+            }
+            tokio::task::yield_now().await;
+        }
+        assert_eq!(got, ANSWER, "the end of the answer was lost");
+        let (sent, received) = carrying.await.unwrap();
+        // The connection ended on the destination's failure, the other way was not waited for.
+        assert!(sent.is_none());
+        assert_eq!(received.unwrap().unwrap_err().kind(), io::ErrorKind::ConnectionReset);
+    }
+
+    #[tokio::test]
+    async fn a_connection_closed_on_one_side_still_carries_the_other_way() {
+        let (relay_phone, mut phone) = tokio::io::duplex(4096);
+        let (relay_remote, mut remote) = tokio::io::duplex(4096);
+        let carrying = tokio::spawn(carry(relay_phone, relay_remote));
+        // The phone asks and says it has no more to send, as a client does with a short request.
+        phone.write_all(b"question").await.unwrap();
+        phone.shutdown().await.unwrap();
+        let mut asked = Vec::new();
+        remote.read_to_end(&mut asked).await.unwrap();
+        assert_eq!(asked, b"question");
+        // The destination still answers, at length, then closes.
+        let answer = vec![3u8; 300_000];
+        let writing = tokio::spawn(async move {
+            remote.write_all(&answer).await.unwrap();
+            remote.shutdown().await.unwrap();
+        });
+        let mut got = Vec::new();
+        phone.read_to_end(&mut got).await.unwrap();
+        writing.await.unwrap();
+        assert_eq!(got.len(), 300_000);
+        let (sent, received) = carrying.await.unwrap();
+        assert_eq!(sent.unwrap().unwrap(), 8);
+        assert_eq!(received.unwrap().unwrap(), 300_000);
     }
 
     #[test]

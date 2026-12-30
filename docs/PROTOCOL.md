@@ -33,9 +33,10 @@ On the phone, Android looks for an app whose accessory filter matches manufactur
 
 Rules on the computer:
 
-- Only devices whose USB vendor is a phone maker are sent request 51 (the list is in `core/src/aoa.rs`), so keyboards and drives never get a request they do not know.
+- Only devices whose USB vendor is a phone maker are sent request 51 (the list is in `core/src/aoa.rs`), so keyboards and drives never get a request they do not know. Phone makers sell keyboards and mice too, under the same vendor: what a device says it is tells them apart before anything is sent to it. A hub, and a device with the kind of interface keyboards and mice have (HID), are not phones.
 - Requests 52 and 53 are only sent to a phone the user said yes to. A phone that is not allowed is told nothing.
 - A phone that does not take the request, or does not come back as an accessory within 8 seconds, is asked again 2 seconds later. After three attempts in 30 seconds it is left alone until the user asks: a phone that keeps leaving accessory mode is not asked for ever.
+- A phone in accessory mode whose pipe closes while it is still plugged in gets its pipe opened again: after 1 second, then 2, 4, 8, 15, and every 30 seconds from then on, for as long as it is plugged in. Opening the pipe sends the phone nothing it has to act on, so this never stops. The waits start short again once the phone has shared.
 - A phone is told apart from another by a hash of its serial number. The serial number itself is not kept.
 
 The version in the identity is the protocol version. A computer that speaks another version presents another one, and an app that does not know it is not opened.
@@ -100,6 +101,8 @@ The phone opens its tunnel when the answer arrives, and from then on IP packets 
 
 Unplugging needs no message: both sides see the pipe close.
 
+A pipe that fails while the cable is still plugged in is not the end either. On the computer it is opened again (section 1). On the phone, a transfer the pipe refuses is lost, like a packet on any network, and the pipe is given a second; after five in a row, or when reading fails, the app closes the pipe and opens it again, trying for as long as the cable is plugged in. Opening it again starts a new session.
+
 ## 4. The tunnel
 
 On the phone, the tunnel is a `VpnService` interface:
@@ -116,6 +119,7 @@ On the computer, the core runs an IP stack in the program itself and turns what 
 
 - A **TCP connection** to an address becomes a TCP connection from the computer to that address.
 - A **UDP flow** becomes a UDP socket, kept 120 seconds after its last packet.
+- A connection is carried each way until that way ends. One side closing leaves the other way open. A destination that drops the connection after its answer, instead of closing it, still has its whole answer handed to the phone first.
 - **Name lookups**: TCP or UDP to port 53 of the name server address go to the computer's own resolver, the first `nameserver` of `/etc/resolv.conf` that is not link-local, or Quad9 (`9.9.9.9`) when there is none. So the phone resolves the names the computer resolves. Any other port on that address is refused.
 - **Refused destinations**: loopback, the unspecified address, multicast, broadcast, the phone's own tunnel address, and the IPv4 forms of these written as IPv6 (`::ffff:127.0.0.1`). The phone does not reach the services that listen only on the computer itself.
 - **Not carried**: ICMP (so `ping` does not answer) and any protocol other than TCP and UDP. They would need raw sockets, so administrator rights.

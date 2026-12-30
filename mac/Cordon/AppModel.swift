@@ -68,16 +68,16 @@ final class AppModel {
         declined.insert(key)
     }
 
-    /// Tries again to share with a phone the user said yes to.
-    func retry(_ key: String) {
-        core.allow(key)
+    /// Tries again to share with every phone the user said yes to that is not shared with.
+    func retry() {
+        for phone in stalled { core.allow(phone.key) }
     }
 
     var sharing: [Phone] { phones.filter { $0.state == .sharing } }
 
-    /// A phone the user said yes to that is plugged in and not shared with: sharing did not
-    /// start, and the core has stopped trying on its own.
-    var stalled: Phone? { phones.first { $0.state == .found && allowed.contains($0.key) } }
+    /// The phones the user said yes to that are plugged in and not shared with: sharing did not
+    /// start, and the core has stopped asking them on its own.
+    var stalled: [Phone] { phones.filter { $0.state == .found && allowed.contains($0.key) } }
 
     /// One line on what is going on, for the top of the menu and the icon's tooltip.
     var statusText: String {
@@ -86,7 +86,9 @@ final class AppModel {
         }
         if let phone = phones.first(where: { $0.state == .waiting }) { return "Waiting for Cordon on \(phone.name)" }
         if let phone = phones.first(where: { $0.state == .asking }) { return "Connecting to \(phone.name)" }
-        if let phone = stalled { return "Sharing with \(phone.name) did not start" }
+        if let phone = stalled.first {
+            return stalled.count == 1 ? "Sharing with \(phone.name) did not start" : "Sharing with \(stalled.count) phones did not start"
+        }
         if let phone = phones.first { return "\(phone.name) is plugged in" }
         return "No phone plugged in"
     }

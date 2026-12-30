@@ -251,6 +251,10 @@ private fun Home(
                 Spacer(Modifier.height(Tokens.space8))
                 Text(stringResource(body), style = MaterialTheme.typography.bodyMedium, color = c.secondaryText)
                 if (state is Link.State.Sharing) {
+                    // Some apps only believe in Wi-Fi or mobile data: Android does not show them
+                    // the tunnel as a network while the phone has neither.
+                    Spacer(Modifier.height(Tokens.space8))
+                    Text(stringResource(R.string.sharing_offline), style = MaterialTheme.typography.bodyMedium, color = c.secondaryText)
                     Spacer(Modifier.height(Tokens.space16))
                     Traffic()
                 }

@@ -55,6 +55,7 @@ That is all. From then on, plugging the cable in is enough.
 
 - **One VPN at a time.** Android runs a single VPN app at once, and Cordon's tunnel counts as one. While Cordon shares, another VPN app on the phone is disconnected, and an always-on VPN has to be turned off for Cordon to start. What the Mac reaches through its own VPN, the phone reaches too.
 - **The phone takes the Mac's place on the network.** It reaches the Internet and the devices of the Mac's local network, as the Mac does. It does not reach the services that listen only on the Mac itself (localhost).
+- **An app that says it is offline.** While the phone has neither Wi-Fi nor mobile data on, Android answers "no network" to apps that ask it the way they did for years, although everything goes through the cable. Some apps, banking apps among them, then say there is no connection. Turn mobile data on: the traffic stays on the cable. Without Wi-Fi, Android also counts the cable as a metered connection, so apps set to save mobile data hold back.
 - **`ping` does not answer** through the cable: ICMP is not carried.
 - **GrapheneOS** blocks new USB connections while the phone is locked (its default): plug the cable in with the phone unlocked, or unlock it once it is plugged in.
 - **Speed** depends on the cable. A charging cable is often USB 2, which is where the numbers above come from.

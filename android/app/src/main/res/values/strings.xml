@@ -10,6 +10,7 @@
     <string name="waiting_body">The cable is plugged in. Open Cordon on the computer.</string>
     <string name="sharing_title">Using your computer\'s Internet</string>
     <string name="sharing_body">Everything goes through the cable. Unplug it and your phone goes back to its own network.</string>
+    <string name="sharing_offline">If an app says it is offline, turn mobile data on. It still uses the cable.</string>
 
     <string name="start">Use the computer\'s Internet</string>
     <string name="stop">Stop</string>

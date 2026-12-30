@@ -2,6 +2,26 @@
 
 What changed for the people who use Cordon. The technical history is in the commits.
 
+## 0.1.3
+
+**Improved**
+
+- An answer no longer loses its end when the site drops the connection right after sending it. Through the cable, the last kilobytes of a download or of a page could never arrive, and the app that asked for them went on waiting.
+- Cordon no longer gives up on a phone that is plugged in. A link that fails is opened again after 1 second, then 2, 4, 8, 15, and every 30 seconds from then on. Until now three failures in a row stopped the sharing until the cable was plugged in again.
+- On the phone, a cable that stops taking what the phone sends is let go and taken again by itself. It could leave the app waiting for the computer for ever.
+- A mouse, a keyboard or a headset with buttons made by a phone maker is no longer taken for a phone.
+- "Try Again" in the Mac menu acts on every phone whose sharing did not start.
+
+**Known issues**
+
+- An app can say there is no connection while Cordon shares and the phone has neither Wi-Fi nor mobile data on. Android then answers "no network" to apps that ask it the way they did for years, although everything goes through the cable. Turning mobile data on is enough: the traffic stays on the cable.
+- Without Wi-Fi on the phone, Android counts the cable as a metered connection: apps set to save mobile data hold back.
+- A cable that loses transfers makes the tunnel start over each time. Cordon now always comes back, but the connections of the phone are cut each time.
+- While Cordon shares, another VPN app on the phone is disconnected: Android runs one at a time.
+- `ping` does not answer through the cable.
+- With USB debugging on, `adb` stops answering while the phone is in accessory mode.
+- Apple silicon Macs only for now.
+
 ## 0.1.2
 
 **Improved**

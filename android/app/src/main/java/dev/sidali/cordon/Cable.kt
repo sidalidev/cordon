@@ -16,6 +16,12 @@ interface Cable : Closeable {
 
     /** Sends the first [length] bytes of [transfer] as one transfer. */
     fun write(transfer: ByteArray, length: Int)
+
+    /**
+     * Whether a cable that failed may still be there to be opened again. A USB cable says yes:
+     * Android is asked whether it is still plugged in when it is opened.
+     */
+    val plugged: Boolean get() = true
 }
 
 class UsbCable(private val pipe: ParcelFileDescriptor) : Cable {

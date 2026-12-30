@@ -19,10 +19,21 @@ const BACK_WITHIN: Duration = Duration::from_secs(8);
 /// A request the phone did not take is made again after this long.
 const RETRY_AFTER: Duration = Duration::from_secs(2);
 /// A link that closes usually means the phone was unplugged, which the port says a moment later.
-/// Only a phone still there after this long is opened again.
-const CLOSED_GRACE: Duration = Duration::from_secs(1);
-/// A phone is tried this many times within [`TRIES_WITHIN`], then left alone until the user asks:
-/// one that keeps leaving accessory mode is not asked to switch for ever.
+/// Only a phone still there after this long is opened again. A link that keeps closing is opened
+/// again after longer and longer, for as long as the phone is plugged in: opening it sends the
+/// phone nothing it has to act on, and a cable that fails for a while is not a reason to stop for
+/// good.
+const REOPEN_AFTER: [Duration; 6] = [
+    Duration::from_secs(1),
+    Duration::from_secs(2),
+    Duration::from_secs(4),
+    Duration::from_secs(8),
+    Duration::from_secs(15),
+    Duration::from_secs(30),
+];
+/// A phone is asked to switch this many times within [`TRIES_WITHIN`], then left alone until the
+/// user asks: the request makes the phone leave the bus, and one that keeps coming back in its
+/// normal mode is not made to for ever.
 const TRIES: usize = 3;
 const TRIES_WITHIN: Duration = Duration::from_secs(30);
 
@@ -83,8 +94,10 @@ pub struct Ports<I> {
     names: HashMap<String, String>,
     /// Phones asked to switch and not back yet, with the time they have.
     awaited: HashMap<String, Instant>,
-    /// When each phone was tried lately.
+    /// When each phone was asked to switch lately.
     tried: HashMap<String, Vec<Instant>>,
+    /// How many times in a row the link to each phone closed without having shared.
+    closed: HashMap<String, usize>,
 }
 
 fn tell<I>(key: &str, name: &str, state: PhoneState) -> Action<I> {
@@ -93,10 +106,10 @@ fn tell<I>(key: &str, name: &str, state: PhoneState) -> Action<I> {
 
 impl<I: Copy + Eq + Hash> Ports<I> {
     pub fn new(policy: Policy) -> Self {
-        Self { policy, phones: HashMap::new(), accessories: HashMap::new(), names: HashMap::new(), awaited: HashMap::new(), tried: HashMap::new() }
+        Self { policy, phones: HashMap::new(), accessories: HashMap::new(), names: HashMap::new(), awaited: HashMap::new(), tried: HashMap::new(), closed: HashMap::new() }
     }
 
-    /// Whether this phone may be tried once more without the user asking. Counts the try.
+    /// Whether this phone may be asked to switch once more without the user asking. Counts it.
     fn may_try(&mut self, key: &str, now: Instant) -> bool {
         let tried = self.tried.entry(key.to_owned()).or_default();
         tried.retain(|at| now.duration_since(*at) < TRIES_WITHIN);
@@ -145,6 +158,7 @@ impl<I: Copy + Eq + Hash> Ports<I> {
             if matches!(accessory.link, Link::Open | Link::Closing { .. }) {
                 actions.push(Action::Close(id));
             }
+            self.closed.remove(&accessory.key);
             actions.push(tell(&accessory.key, &accessory.name, PhoneState::Gone));
         }
         if let Some(phone) = self.phones.remove(&id) {
@@ -167,6 +181,7 @@ impl<I: Copy + Eq + Hash> Ports<I> {
         }
         // The user asked: what was tried before no longer counts.
         self.tried.insert(key.to_owned(), vec![now]);
+        self.closed.remove(key);
         let mut actions = Vec::new();
         for (id, phone) in self.phones.iter_mut().filter(|(_, phone)| phone.key == key) {
             phone.retry_at = None;
@@ -239,6 +254,7 @@ impl<I: Copy + Eq + Hash> Ports<I> {
             State::Waiting => PhoneState::Waiting,
             State::Sharing { app } => {
                 self.tried.remove(&accessory.key);
+                self.closed.remove(&accessory.key);
                 PhoneState::Sharing { app }
             }
         };
@@ -263,8 +279,13 @@ impl<I: Copy + Eq + Hash> Ports<I> {
                 vec![tell(&accessory.key, &accessory.name, PhoneState::Found)]
             }
             (Link::Open, End::Closed | End::Unopened) => {
-                accessory.link = Link::RetryAt(now + CLOSED_GRACE);
-                Vec::new()
+                let closed = self.closed.entry(accessory.key.clone()).or_default();
+                let wait = REOPEN_AFTER[(*closed).min(REOPEN_AFTER.len() - 1)];
+                *closed += 1;
+                accessory.link = Link::RetryAt(now + wait);
+                // The first time, the phone was most likely unplugged, which the port says in a
+                // moment. A link that closed again is shown for what it is: not shared with yet.
+                if *closed > 1 { vec![tell(&accessory.key, &accessory.name, PhoneState::Asking)] } else { Vec::new() }
             }
         }
     }
@@ -323,7 +344,7 @@ impl<I: Copy + Eq + Hash> Ports<I> {
         for id in due {
             let Some(accessory) = self.accessories.get(&id) else { continue };
             let (key, name) = (accessory.key.clone(), accessory.name.clone());
-            let again = self.policy.allows(&key) && self.may_try(&key, now);
+            let again = self.policy.allows(&key);
             let Some(accessory) = self.accessories.get_mut(&id) else { continue };
             if again {
                 accessory.link = Link::Open;
@@ -423,7 +444,7 @@ mod tests {
         shared(&mut ports, now);
         assert_eq!(ports.link_ended(ACCESSORY, End::Closed, now), vec![]);
         assert_eq!(ports.unplugged(ACCESSORY, now + Duration::from_millis(50)), vec![said(PhoneState::Gone)]);
-        assert_eq!(ports.tick(now + CLOSED_GRACE), vec![]);
+        assert_eq!(ports.tick(now + REOPEN_AFTER[0]), vec![]);
     }
 
     #[test]
@@ -432,36 +453,64 @@ mod tests {
         let mut ports = only("K");
         shared(&mut ports, now);
         assert_eq!(ports.link_ended(ACCESSORY, End::Closed, now), vec![]);
-        assert_eq!(ports.deadline(), Some(now + CLOSED_GRACE));
-        assert_eq!(ports.tick(now + CLOSED_GRACE), vec![Action::Open(ACCESSORY), said(PhoneState::Asking)]);
+        assert_eq!(ports.deadline(), Some(now + REOPEN_AFTER[0]));
+        assert_eq!(ports.tick(now + REOPEN_AFTER[0]), vec![Action::Open(ACCESSORY), said(PhoneState::Asking)]);
         assert_eq!(ports.deadline(), None);
     }
 
     #[test]
-    fn an_accessory_that_never_opens_is_given_up_on() {
+    fn a_link_that_keeps_closing_is_opened_again_less_and_less_often_and_for_ever() {
         let start = Instant::now();
         let mut ports = only("K");
         plug(&mut ports, PHONE, false, start);
         ports.unplugged(PHONE, start);
         plug(&mut ports, ACCESSORY, true, start);
         let mut now = start;
-        let mut opened = 0;
-        loop {
-            ports.link_ended(ACCESSORY, End::Unopened, now);
-            now = ports.deadline().expect("it is tried again");
-            let actions = ports.tick(now);
-            if !actions.contains(&Action::Open(ACCESSORY)) {
-                assert_eq!(actions, vec![said(PhoneState::Found)]);
-                break;
-            }
-            opened += 1;
-            assert!(opened < 10, "opened {opened} times");
+        let mut waits = Vec::new();
+        for round in 0..40 {
+            let end = if round % 2 == 0 { End::Unopened } else { End::Closed };
+            // After the first time, the phone is shown as not shared with yet while it waits.
+            let shown = if round == 0 { vec![] } else { vec![said(PhoneState::Asking)] };
+            assert_eq!(ports.link_ended(ACCESSORY, end, now), shown, "round {round}");
+            let next = ports.deadline().expect("it is opened again");
+            waits.push(next - now);
+            now = next;
+            assert_eq!(ports.tick(now), vec![Action::Open(ACCESSORY), said(PhoneState::Asking)], "round {round}");
+            assert_eq!(ports.deadline(), None);
         }
-        // The switch at the plug was the first try.
-        assert_eq!(opened, TRIES - 1);
-        assert_eq!(ports.deadline(), None);
-        // The user asks: it is tried again.
+        assert_eq!(waits[..REOPEN_AFTER.len()], REOPEN_AFTER);
+        assert!(waits[REOPEN_AFTER.len()..].iter().all(|wait| *wait == REOPEN_AFTER[REOPEN_AFTER.len() - 1]));
+        // The user asks: it is opened at once, and the waits start short again.
+        ports.link_ended(ACCESSORY, End::Closed, now);
         assert_eq!(ports.allow("K", now), vec![Action::Open(ACCESSORY), said(PhoneState::Asking)]);
+        assert_eq!(ports.link_ended(ACCESSORY, End::Closed, now), vec![]);
+        assert_eq!(ports.deadline(), Some(now + REOPEN_AFTER[0]));
+    }
+
+    #[test]
+    fn a_link_that_shared_starts_over_with_the_short_wait() {
+        let start = Instant::now();
+        let mut ports = only("K");
+        shared(&mut ports, start);
+        let mut now = start;
+        for round in 0..20 {
+            assert_eq!(ports.link_ended(ACCESSORY, End::Closed, now), vec![], "round {round}");
+            assert_eq!(ports.deadline(), Some(now + REOPEN_AFTER[0]), "round {round}");
+            now += REOPEN_AFTER[0];
+            assert_eq!(ports.tick(now), vec![Action::Open(ACCESSORY), said(PhoneState::Asking)]);
+            assert_eq!(ports.link_state(ACCESSORY, sharing()), vec![said(PhoneState::Sharing { app: "0.1.0".into() })]);
+        }
+    }
+
+    #[test]
+    fn a_link_that_waits_to_be_opened_again_is_dropped_with_a_no() {
+        let now = Instant::now();
+        let mut ports = only("K");
+        shared(&mut ports, now);
+        ports.link_ended(ACCESSORY, End::Closed, now);
+        assert_eq!(ports.forget("K"), vec![said(PhoneState::Found)]);
+        assert_eq!(ports.deadline(), None);
+        assert_eq!(ports.tick(now + REOPEN_AFTER[0]), vec![]);
     }
 
     #[test]

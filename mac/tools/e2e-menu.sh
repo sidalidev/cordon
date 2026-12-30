@@ -15,6 +15,7 @@ cd "$(dirname "$0")/.."
 app="$PWD/build/Cordon.app/Contents/MacOS/Cordon"
 
 phone() { printf '{"event":"phone","key":"K1","name":"Pixel","state":"%s"%s}\n' "$1" "${2:-}"; }
+tablet() { printf '{"event":"phone","key":"K2","name":"Tablet","state":"%s"}\n' "$1"; }
 # The top of the menu, down to Open at Login: the rest does not depend on the phones. Numbers are
 # written with a point whatever this Mac's region.
 top() {
@@ -42,9 +43,13 @@ got=$({
   echo "no K1"
   phone gone
   phone found
+  echo "yes K1"
+  tablet found
+  echo "yes K2"
 } | "$app" --debug-play | top)
 
-want=$(cat <<'WANT'
+# Read without a command substitution: bash 3.2 miscounts the apostrophes of a here-document inside one.
+IFS= read -r -d '' want <<'WANT' || true
 cordon: after nothing
   No phone plugged in (disabled)
   Plug in an Android phone and unlock it (disabled)
@@ -118,8 +123,32 @@ cordon: after {"event":"phone","key":"K1","name":"Pixel","state":"found"}
   Pixel is plugged in (disabled)
   Share this Mac's Internet with
   Pixel
+
+cordon: after yes K1
+  Sharing with Pixel did not start (disabled)
+  Unlock the phone and check the cable (disabled)
+  Try Again
+  Share this Mac's Internet with
+  Pixel (on)
+
+cordon: asks about Tablet
+cordon: after {"event":"phone","key":"K2","name":"Tablet","state":"found"}
+  Sharing with Pixel did not start (disabled)
+  Unlock the phone and check the cable (disabled)
+  Try Again
+  Share this Mac's Internet with
+  Pixel (on)
+  Tablet
+
+cordon: after yes K2
+  Sharing with 2 phones did not start (disabled)
+  Unlock the phone and check the cable (disabled)
+  Try Again
+  Share this Mac's Internet with
+  Pixel (on)
+  Tablet (on)
 WANT
-)
+want=${want%$'\n'}
 
 if [ "$got" = "$want" ]; then
   echo "Menu: every situation reads as expected"
