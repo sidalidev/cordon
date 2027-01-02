@@ -30,16 +30,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return AppModel()
     }()
     private var statusItem: StatusItemController?
+    private let notifier = Notifier()
     private var terminated: DispatchSourceSignal?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Updater.shared.noteLaunch()
         let status = StatusItemController(model: model)
         statusItem = status
+        notifier.start()
         // A newer version waits for the last phone to be unplugged (Updater.phonesLeft).
-        model.onChange = { [weak status, weak model] in
+        model.onChange = { [weak status, weak model, weak notifier] in
             status?.refresh()
-            if model?.phones.isEmpty ?? false { Updater.shared.phonesLeft() }
+            guard let model else { return }
+            notifier?.update(model.phones)
+            if model.phones.isEmpty { Updater.shared.phonesLeft() }
         }
         model.onNewPhone = { [weak self] phone in self?.ask(about: phone) }
         Updater.shared.phonePluggedIn = { [weak model] in !(model?.phones.isEmpty ?? true) }
@@ -47,9 +51,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // `Cordon --debug-events` prints what the core reports and asks nothing (tools/e2e.sh).
         if CommandLine.arguments.contains("--debug-events") {
             model.onNewPhone = nil
-            model.onChange = { [weak model, weak status] in
+            notifier.debugOutput = { print("cordon: notify: \($0)"); fflush(stdout) }
+            model.onChange = { [weak model, weak status, weak notifier] in
                 status?.refresh()
                 guard let model else { return }
+                notifier?.update(model.phones)
                 let phones = model.phones.map { "\($0.name)=\($0.state.rawValue)" }.joined(separator: ", ")
                 print("cordon: \(model.statusText) [\(phones)] up \(model.up) down \(model.down)")
                 fflush(stdout)
@@ -85,10 +91,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // screen (mac/tools/e2e-menu.sh).
         if CommandLine.arguments.contains("--debug-play") {
             model.onNewPhone = { phone in print("cordon: asks about \(phone.name)") }
+            // What the notifications would say, with a loss told after one second instead of ten.
+            notifier.debugOutput = { print("cordon: notify: \($0)") }
+            notifier.lostAfter = 1
             while let line = readLine() {
                 let words = line.split(separator: " ")
                 if words.count == 2, words[0] == "yes" || words[0] == "no" {
                     model.debugDecide(String(words[1]), yes: words[0] == "yes")
+                } else if words.count == 2, words[0] == "wait", let seconds = Double(words[1]) {
+                    // Time passes, and the timers that were due fire.
+                    RunLoop.main.run(until: Date().addingTimeInterval(seconds))
                 } else if !line.isEmpty {
                     model.debugPlay(line)
                 }

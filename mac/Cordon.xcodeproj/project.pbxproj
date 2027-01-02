@@ -19,6 +19,7 @@
 		9D75765A7C1E7A6387E9BF61 /* StatusItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 194E40B2393EE2BE0027ED1B /* StatusItem.swift */; };
 		B6BD466EBB615888028673EF /* UpdateProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B613B3B7E519488D06A6705 /* UpdateProgress.swift */; };
 		CA951DF8F8CDB101EF2C75C1 /* Core.swift in Sources */ = {isa = PBXBuildFile; fileRef = 031713AE62B08FD1F54DBD5A /* Core.swift */; };
+		CDCFBB2D08B48C86DDF81BEC /* Notifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87154833D9B5A1E352609B98 /* Notifier.swift */; };
 		F7FB46BBA5B61A63B7973F12 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = B73F4FC7316FEBD7F49EF572 /* main.swift */; };
 /* End PBXBuildFile section */
 
@@ -56,6 +57,7 @@
 		4F9E45A2AC17C817D9813A9A /* Cordon.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Cordon.entitlements; sourceTree = "<group>"; };
 		530626FCE42D80EA4389D4F9 /* CordonUpdater.xpc */ = {isa = PBXFileReference; explicitFileType = "wrapper.xpc-service"; includeInIndex = 0; path = CordonUpdater.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
 		5ACCD977BAADD5F07A14DC19 /* CordonUpdate */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CordonUpdate; path = CordonUpdate; sourceTree = SOURCE_ROOT; };
+		87154833D9B5A1E352609B98 /* Notifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notifier.swift; sourceTree = "<group>"; };
 		9B613B3B7E519488D06A6705 /* UpdateProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateProgress.swift; sourceTree = "<group>"; };
 		B73F4FC7316FEBD7F49EF572 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		BF0B5F7091C9F4C891157C99 /* Glyph.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Glyph.swift; sourceTree = "<group>"; };
@@ -132,6 +134,7 @@
 				031713AE62B08FD1F54DBD5A /* Core.swift */,
 				BF0B5F7091C9F4C891157C99 /* Glyph.swift */,
 				3156F059EFEC22D8F738F882 /* Info.plist */,
+				87154833D9B5A1E352609B98 /* Notifier.swift */,
 				194E40B2393EE2BE0027ED1B /* StatusItem.swift */,
 				D92E4B86FB0A702D3E92C77C /* Tokens.swift */,
 				9B613B3B7E519488D06A6705 /* UpdateProgress.swift */,
@@ -246,6 +249,7 @@
 				6786E0F9C7E6E8D46AE3B089 /* CordonApp.swift in Sources */,
 				CA951DF8F8CDB101EF2C75C1 /* Core.swift in Sources */,
 				4BB400177CA5201A851B0A0F /* Glyph.swift in Sources */,
+				CDCFBB2D08B48C86DDF81BEC /* Notifier.swift in Sources */,
 				9D75765A7C1E7A6387E9BF61 /* StatusItem.swift in Sources */,
 				0DFB873F4F92485938CE88B5 /* Tokens.swift in Sources */,
 				B6BD466EBB615888028673EF /* UpdateProgress.swift in Sources */,

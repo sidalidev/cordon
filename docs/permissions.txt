@@ -9,5 +9,12 @@ android.permission.FOREGROUND_SERVICE
 android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED
 # The notification shown while sharing, with its Stop button. Asked the first time sharing starts (Android 13+).
 android.permission.POST_NOTIFICATIONS
+# The same notification kept in the status bar as a small chip that says whether the phone is online
+# (Android 16+). Granted with the app: it gives access to nothing.
+android.permission.POST_PROMOTED_NOTIFICATIONS
+# Whether the phone has a network of its own while the cable shares. Without one, apps that ask Android
+# whether the phone is online are told it is not, unless the tunnel is declared as the network (Online.kt).
+# It reads the state of the networks only: the app still opens no connection.
+android.permission.ACCESS_NETWORK_STATE
 # Added by AndroidX for receivers that only this app may call. It protects, it gives access to nothing.
 dev.sidali.cordon.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION

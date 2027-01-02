@@ -210,6 +210,14 @@ emu reverse "tcp:$port" "tcp:$port" >/dev/null
 emu shell svc wifi disable
 for _ in $(seq 1 20); do emu shell dumpsys connectivity | grep -q 'Active default network: none' && break; sleep 1; done
 if emu shell dumpsys connectivity | grep -q 'Active default network: none'; then
+  # An app that listens to Android's announcements, as many do, and asks the old way when one comes
+  # (Probe.kt). It lives in Cordon's process, which also hears the scout tunnel: only the last
+  # announcement counts.
+  emu logcat -c
+  emu shell am broadcast -n dev.sidali.cordon/.Probe --ez watch true >/dev/null
+  sleep 1
+  heard() { emu logcat -d -s Cordon:I | sed -n 's/.*heard: //p' | tail -1; }
+  births() { emu logcat -d -s Cordon:I | grep -c 'the tunnel was born carried by itself' || true; }
   before=$(sessions)
   emu shell am start -n dev.sidali.cordon/.MainActivity --ei test_port "$port" --es test_host 127.0.0.1 >/dev/null
   for _ in $(seq 1 20); do [ "$(sessions)" -gt "$before" ] && break; sleep 1; done
@@ -223,7 +231,12 @@ if emu shell dumpsys connectivity | grep -q 'Active default network: none'; then
   esac
   line=$(head_of example.com example.com)
   case "$line" in HTTP/1.*) check "and looks names up through it" ok ;; *) check "and looks names up through it" "got '$line'" ;; esac
-  echo "note  Android tells apps, with the cable alone: $(told)"
+  [ "$(births)" -ge 1 ] && check "with no network of its own, the tunnel is born declared as the network" ok || check "with no network of its own, the tunnel is born declared as the network" "$(emu logcat -d -s Cordon:I | grep -E 'tunnel|scout' | tail -1)"
+  now=$(heard)
+  [ "$now" = "VPN connected=true" ] && check "an app that listens is told the phone is online when the tunnel comes up" ok || check "an app that listens is told the phone is online when the tunnel comes up" "it heard '$now'"
+  now=$(told)
+  case "$now" in "old way: VPN connected=true"*) check "an app that asks the old way is told the phone is online" ok ;; *) check "an app that asks the old way is told the phone is online" "told '$now'" ;; esac
+  echo "note  Android tells apps, with the cable alone: $now"
 
   # Mobile data turned on while the cable shares: Android then has a network of the phone's own
   # to tell apps about, and the traffic must stay on the cable.
@@ -237,6 +250,24 @@ if emu shell dumpsys connectivity | grep -q 'Active default network: none'; then
   case "$line" in
     HTTP/1.*) [ "$(received)" -gt "${through:-0}" ] && check "with mobile data turned on, the traffic stays on the cable" ok || check "with mobile data turned on, the traffic stays on the cable" "the answer came another way" ;;
     *) check "with mobile data turned on, the traffic stays on the cable" "got '$line'" ;;
+  esac
+
+  # Airplane mode turned on while the cable shares: the phone loses its own network, apps are told
+  # it has none, and the tunnel is born again so that they hear it is online.
+  was=$(births)
+  before=$(sessions)
+  emu shell svc data disable
+  for _ in $(seq 1 30); do [ "$(births)" -gt "$was" ] && break; sleep 1; done
+  sleep 3
+  [ "$(births)" -gt "$was" ] && check "when the phone loses its own network, the tunnel is born again, declared" ok || check "when the phone loses its own network, the tunnel is born again, declared" "$(emu logcat -d -s Cordon:I | grep -E 'tunnel|network' | tail -1)"
+  now=$(heard)
+  [ "$now" = "VPN connected=true" ] && check "and an app that listens is told the phone is still online" ok || check "and an app that listens is told the phone is still online" "it heard '$now'"
+  through=$(received)
+  line=$(head_of 1.1.1.1 one.one.one.one)
+  sleep 2
+  case "$line" in
+    HTTP/1.*) [ "$(received)" -gt "${through:-0}" ] && check "and the traffic goes through the cable" ok || check "and the traffic goes through the cable" "the answer came another way" ;;
+    *) check "and the traffic goes through the cable" "got '$line'" ;;
   esac
   emu shell am force-stop dev.sidali.cordon
 else

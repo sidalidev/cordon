@@ -24,6 +24,8 @@ Audit status: internal review only ([docs/security](docs/security)), no external
 ## What it does
 
 - **Plug and it works.** The Mac app lives in the menu bar. The first time a phone is plugged in, it asks once whether to share with it. After that the cable is enough, also after a restart: Cordon opens at login.
+- **Airplane mode is fine.** Apps are told the phone is online, with neither Wi-Fi nor mobile data on: no radio needed.
+- **You know it works.** The Mac says when a phone is online through it. On the phone, a chip in the status bar reads Online (Android 16 and later). If the connection is lost for more than ten seconds, both say so, and say when it is back.
 - **Unplug and it stops.** The phone drops the tunnel when the cable goes, and within 6 seconds when the Mac sleeps, quits Cordon or stops answering. It is never left without a network.
 - **The whole phone.** Every app uses the Mac's connection, and names are looked up by the Mac's own resolver. IPv6 too, when the Mac has it.
 - **A Stop button at hand.** On the phone, in the notification while it shares, in the app, and as a tile in Quick Settings. On the Mac, a switch per phone in the menu.
@@ -55,7 +57,7 @@ That is all. From then on, plugging the cable in is enough.
 
 - **One VPN at a time.** Android runs a single VPN app at once, and Cordon's tunnel counts as one. While Cordon shares, another VPN app on the phone is disconnected, and an always-on VPN has to be turned off for Cordon to start. What the Mac reaches through its own VPN, the phone reaches too.
 - **The phone takes the Mac's place on the network.** It reaches the Internet and the devices of the Mac's local network, as the Mac does. It does not reach the services that listen only on the Mac itself (localhost).
-- **An app that says it is offline.** While the phone has neither Wi-Fi nor mobile data on, Android answers "no network" to apps that ask it the way they did for years, although everything goes through the cable. Some apps, banking apps among them, then say there is no connection. Turn mobile data on: the traffic stays on the cable. Without Wi-Fi, Android also counts the cable as a metered connection, so apps set to save mobile data hold back.
+- **Airplane mode.** While the phone has neither Wi-Fi nor mobile data, Android has no network of the phone's own to tell apps about, and answers "no network" to apps that ask it the way they did for years. So Cordon tells Android that the tunnel is the network, and apps are told the phone is online. An app that wants to see Wi-Fi or mobile data itself still says it is offline: turn mobile data on for it, the traffic stays on the cable. Without Wi-Fi, Android also counts the cable as a metered connection, so apps set to save mobile data hold back, and updates set to wait for Wi-Fi wait.
 - **`ping` does not answer** through the cable: ICMP is not carried.
 - **GrapheneOS** blocks new USB connections while the phone is locked (its default): plug the cable in with the phone unlocked, or unlock it once it is plugged in.
 - **Speed** depends on the cable. A charging cable is often USB 2, which is where the numbers above come from.

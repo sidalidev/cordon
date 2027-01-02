@@ -11,6 +11,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
     <!-- Optional: without it the notification is only listed among the active apps. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- To know whether the phone has a network of its own while the cable shares. Without one,
+         apps that ask Android whether the phone is online are told it is not (Online.kt). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Android 16 and later: the notification stays in the status bar as a chip that says whether
+         the phone is online. Granted with the app, nothing to ask. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 
     <application
         android:allowBackup="false"

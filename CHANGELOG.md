@@ -4,6 +4,12 @@ What changed for the people who use Cordon. The technical history is in the comm
 
 ## 0.1.3
 
+**New**
+
+- Apps know the phone is online in airplane mode. With neither Wi-Fi nor mobile data on, Android told the apps that ask it the way they did for years that there was no network, although everything went through the cable, and some said they were offline, banking apps and Instagram among them. Cordon now tells Android that the tunnel is the network, from the moment it starts, and again when the phone loses its own network while it shares.
+- The Mac says when a phone is online through it, when a phone that is still plugged in has been without its connection for ten seconds, and when it is back. Nothing is said when a phone is unplugged. macOS asks once whether Cordon may show notifications.
+- The phone says it too: after ten seconds without the computer, a notification with a sound says the connection is lost, and a quiet one says when it is back, or that the cable was unplugged. On Android 16 and later, the notification stays in the status bar as a small chip that reads Online.
+
 **Improved**
 
 - An answer no longer loses its end when the site drops the connection right after sending it. Through the cable, the last kilobytes of a download or of a page could never arrive, and the app that asked for them went on waiting.
@@ -14,8 +20,8 @@ What changed for the people who use Cordon. The technical history is in the comm
 
 **Known issues**
 
-- An app can say there is no connection while Cordon shares and the phone has neither Wi-Fi nor mobile data on. Android then answers "no network" to apps that ask it the way they did for years, although everything goes through the cable. Turning mobile data on is enough: the traffic stays on the cable.
-- Without Wi-Fi on the phone, Android counts the cable as a metered connection: apps set to save mobile data hold back.
+- An app that wants to see Wi-Fi or mobile data itself, not just a network, still says it is offline without them. Turning mobile data on satisfies it, and the traffic stays on the cable.
+- Without Wi-Fi on the phone, Android counts the cable as a metered connection: apps set to save mobile data hold back, and updates set to wait for Wi-Fi wait.
 - A cable that loses transfers makes the tunnel start over each time. Cordon now always comes back, but the connections of the phone are cut each time.
 - While Cordon shares, another VPN app on the phone is disconnected: Android runs one at a time.
 - `ping` does not answer through the cable.

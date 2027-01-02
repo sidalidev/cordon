@@ -15,9 +15,25 @@ import android.util.Log
  *   adb shell am broadcast -n dev.sidali.cordon/.Probe
  */
 class Probe : BroadcastReceiver() {
+    companion object { @Volatile var watching = false }
+
     @Suppress("DEPRECATION")
     override fun onReceive(context: Context, intent: Intent) {
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
+        if (intent.getBooleanExtra("watch", false)) {
+            if (watching) return
+            watching = true
+            context.applicationContext.registerReceiver(
+                object : BroadcastReceiver() {
+                    override fun onReceive(context: Context, intent: Intent) {
+                        val told = connectivity.activeNetworkInfo
+                        Log.i("Cordon", "heard: " + (told?.let { "${it.typeName} connected=${it.isConnected}" } ?: "no network"))
+                    }
+                },
+                android.content.IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION),
+            )
+            return
+        }
         // The way apps asked for years, and many still do.
         val old = connectivity.activeNetworkInfo
         // The way Android asks them to now.

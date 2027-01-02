@@ -12,6 +12,7 @@ import android.content.pm.ServiceInfo
 import android.hardware.usb.UsbManager
 import android.net.VpnService
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
@@ -48,9 +49,20 @@ class LinkService : VpnService() {
     /** What the service was last started with: a debug build's test cable is opened from it. */
     private var startedWith: Intent? = null
 
+    /** Keeps apps told that the phone is online while the tunnel is the only network it has. */
+    private val online by lazy { Online(this, main) }
+
     private val detached = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = stop(Link.State.Off)
+        override fun onReceive(context: Context, intent: Intent) = stop(Link.State.Off, unplugged = true)
     }
+
+    /** Whether the phone shared since the service started: a wait after that is a lost connection. */
+    private var shared = false
+
+    /** Whether the user was told that the connection is lost, and is owed word of its return. */
+    private var alerted = false
+
+    private val lostAlert = Runnable { alertLost() }
 
     override fun onCreate() {
         super.onCreate()
@@ -59,6 +71,12 @@ class LinkService : VpnService() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.notification_channel), NotificationManager.IMPORTANCE_LOW),
         )
+        // Heard and seen at once: the phone may have no other way to the Internet.
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL_LOST, getString(R.string.lost_channel), NotificationManager.IMPORTANCE_HIGH),
+        )
+        online.onOwnNetworkGone = { session?.rebirth() }
+        online.start()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -72,6 +90,7 @@ class LinkService : VpnService() {
     }
 
     override fun onDestroy() {
+        online.stop()
         unregisterReceiver(detached)
         opening?.let(main::removeCallbacks)
         opening = null
@@ -112,7 +131,7 @@ class LinkService : VpnService() {
             Found.Absent -> return stop(if (renewing) Link.State.Off else Link.State.Failed(Link.Reason.Cable))
             Found.Busy -> {
                 Link.state.value = Link.State.Waiting
-                getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(Link.State.Waiting))
+                notifyState(Link.State.Waiting)
                 val wait = if (tries < OPEN_TRIES) OPEN_AGAIN_MS else OPEN_LATER_MS
                 opening = Runnable { open(intent, tries + 1, renewing) }.also { main.postDelayed(it, wait) }
                 return
@@ -155,19 +174,26 @@ class LinkService : VpnService() {
         failed.close()
         session = null
         Link.state.value = Link.State.Waiting
-        getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(Link.State.Waiting))
+        notifyState(Link.State.Waiting)
         // A cable that fails as soon as it is taken is not taken again in a tight loop.
         val wait = if (SystemClock.elapsedRealtime() - failed.startedAt < RENEW_PACE_MS) OPEN_LATER_MS else 0L
         opening = Runnable { open(startedWith, tries = 0, renewing = true) }.also { main.postDelayed(it, wait) }
     }
 
-    private fun stop(state: Link.State) {
+    /** [unplugged]: the cable was pulled out, which the user hears of if the phone was sharing. */
+    private fun stop(state: Link.State, unplugged: Boolean = false) {
         Log.i(TAG, "stop: $state")
         opening?.let(main::removeCallbacks)
         opening = null
         session?.close()
         session = null
         Link.state.value = state
+        main.removeCallbacks(lostAlert)
+        val notifications = getSystemService(NotificationManager::class.java)
+        notifications.cancel(NOTICE_LOST)
+        if (unplugged && shared) notifications.notify(NOTICE, notice(R.string.unplugged_title, R.string.unplugged_text))
+        shared = false
+        alerted = false
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -176,8 +202,63 @@ class LinkService : VpnService() {
         if (session == null) return
         Log.i(TAG, "state: $state")
         Link.state.value = state
-        getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(state))
+        notifyState(state)
     }
+
+    /**
+     * Shows [state] in the notification that stays while the cable is open, and tells the user of
+     * what they would want to know without looking: the connection lost for a while, then back.
+     */
+    private fun notifyState(state: Link.State) {
+        val notifications = getSystemService(NotificationManager::class.java)
+        notifications.notify(NOTIFICATION, notification(state))
+        when (state) {
+            Link.State.Sharing -> {
+                shared = true
+                main.removeCallbacks(lostAlert)
+                notifications.cancel(NOTICE_LOST)
+                if (alerted) {
+                    alerted = false
+                    notifications.notify(NOTICE, notice(R.string.back_title, R.string.back_text))
+                } else {
+                    notifications.cancel(NOTICE)
+                }
+            }
+            // A short wait goes unsaid: the tunnel starting over after a cable error takes a second.
+            Link.State.Waiting -> if (shared && !alerted && !main.hasCallbacks(lostAlert)) main.postDelayed(lostAlert, LOST_ALERT_MS)
+            else -> Unit
+        }
+    }
+
+    private fun alertLost() {
+        if (Link.state.value != Link.State.Waiting || session == null && opening == null) return
+        alerted = true
+        val notifications = getSystemService(NotificationManager::class.java)
+        notifications.cancel(NOTICE)
+        notifications.notify(
+            NOTICE_LOST,
+            Notification.Builder(this, CHANNEL_LOST)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(getString(R.string.lost_title))
+                .setContentText(getString(R.string.lost_text))
+                .setStyle(Notification.BigTextStyle().bigText(getString(R.string.lost_text)))
+                .setContentIntent(openApp())
+                .setCategory(Notification.CATEGORY_STATUS)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .build(),
+        )
+    }
+
+    /** A word that goes away by itself, without a sound. */
+    private fun notice(title: Int, text: Int): Notification =
+        Notification.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(getString(title))
+            .setContentText(getString(text))
+            .setContentIntent(openApp())
+            .setTimeoutAfter(NOTICE_MS)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .build()
 
     private fun openApp(): PendingIntent =
         PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
@@ -185,11 +266,22 @@ class LinkService : VpnService() {
     private fun notification(state: Link.State): Notification {
         val open = openApp()
         val stop = PendingIntent.getService(this, 1, Intent(this, LinkService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
-        val title = if (state is Link.State.Sharing) R.string.notification_title else R.string.notification_waiting
-        return Notification.Builder(this, CHANNEL)
+        val sharing = state is Link.State.Sharing
+        val (title, text, chip) = when {
+            sharing -> Triple(R.string.notification_title, R.string.notification_text, R.string.chip_online)
+            shared -> Triple(R.string.notification_lost, R.string.notification_lost_text, R.string.chip_lost)
+            else -> Triple(R.string.notification_waiting, R.string.notification_text, R.string.chip_waiting)
+        }
+        val builder = Notification.Builder(this, CHANNEL)
+        // Android 16 and later keep it in the status bar, as a chip that says whether the phone is online.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            builder.setShortCriticalText(getString(chip))
+            builder.addExtras(Bundle().apply { putBoolean(EXTRA_REQUEST_PROMOTED_ONGOING, true) })
+        }
+        return builder
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(title))
-            .setContentText(getString(R.string.notification_text))
+            .setContentText(getString(text))
             .setContentIntent(open)
             .setOngoing(true)
             // Shown at once: Android otherwise holds such a notification back for ten seconds, and
@@ -269,8 +361,11 @@ class LinkService : VpnService() {
         private fun onHello(text: String) {
             val hello = runCatching { JSONObject(text) }.getOrNull() ?: return
             if (hello.optInt("v") != PROTOCOL) return
+            if (tunnel != null || !running) return
+            // Before the tunnel exists: apps ask when Android announces it (Online.kt).
+            val carriers = online.carriersAtBirth()
             synchronized(tunnelLock) {
-                if (tunnel != null || !running) return
+                if (tunnel != null || !running) return online.born()
                 // The computer picks the packet size, within what this side takes.
                 val mtu = hello.optInt("mtu", MTU).coerceIn(SMALLEST_MTU, MTU)
                 val builder = Builder()
@@ -288,7 +383,9 @@ class LinkService : VpnService() {
                 if (hello.optBoolean("ipv6")) {
                     builder.addAddress(PHONE_V6, 128).addRoute("::", 0).addDnsServer(DNS_V6)
                 }
+                if (carriers != null) builder.setUnderlyingNetworks(carriers)
                 tunnel = runCatching { builder.establish() }.getOrNull()
+                online.born()
                 if (tunnel == null) {
                     main.post { stop(Link.State.Failed(Link.Reason.Vpn)) }
                     return
@@ -296,6 +393,17 @@ class LinkService : VpnService() {
             }
             wakeWriter()
             main.post { show(Link.State.Sharing) }
+        }
+
+        /**
+         * The phone lost its own network while the tunnel was up: apps were told it has none. A
+         * new tunnel, declared from its birth, is announced to them (Online.kt). It costs the
+         * connections under way, which a phone changing networks loses anyway. On the main thread.
+         */
+        fun rebirth() {
+            if (!dropTunnel()) return
+            nextHelloAt = 0L
+            wakeWriter()
         }
 
         /**
@@ -454,7 +562,17 @@ class LinkService : VpnService() {
         private const val TAG = "Cordon"
         private const val ACTION_STOP = "dev.sidali.cordon.STOP"
         private const val CHANNEL = "sharing"
+        private const val CHANNEL_LOST = "lost"
         private const val NOTIFICATION = 1
+        /** The connection lost, on [CHANNEL_LOST]. */
+        private const val NOTICE_LOST = 2
+        /** Back online, or unplugged: on [CHANNEL], silent, gone after [NOTICE_MS]. */
+        private const val NOTICE = 3
+        private const val NOTICE_MS = 8_000L
+        /** How long the phone goes without the computer before the user is told. */
+        private const val LOST_ALERT_MS = 10_000L
+        /** Notification.EXTRA_REQUEST_PROMOTED_ONGOING, not in the SDK this app builds with. */
+        private const val EXTRA_REQUEST_PROMOTED_ONGOING = "android.requestPromotedOngoing"
 
         /** The accessory a computer running Cordon says it is (res/xml/accessory_filter.xml). */
         const val MANUFACTURER = "sidali.dev"
@@ -469,7 +587,7 @@ class LinkService : VpnService() {
         private const val SMALLEST_MTU = 1_280
 
         /** Addresses inside the tunnel (docs/PROTOCOL.md, section 4). */
-        private const val PHONE_V4 = "10.111.222.2"
+        const val PHONE_V4 = "10.111.222.2"
         private const val DNS_V4 = "10.111.222.1"
         private const val PHONE_V6 = "fd00:c0d0::2"
         private const val DNS_V6 = "fd00:c0d0::1"

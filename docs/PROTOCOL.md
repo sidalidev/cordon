@@ -115,6 +115,8 @@ On the phone, the tunnel is a `VpnService` interface:
 
 When `ipv6` is false, no IPv6 address or route is set, and Android refuses IPv6 for as long as the tunnel is up: apps fall back to IPv4 at once, and nothing leaves through the phone's own network.
 
+While the phone has no network of its own (airplane mode, or neither Wi-Fi nor mobile data), the app declares the tunnel as carried by itself (`setUnderlyingNetworks`). Android then tells apps that ask whether the phone is online that it is, the old way of asking included. Apps ask when Android announces a network, so the declaration is made from the tunnel's birth: just before building it, the app builds a scout tunnel at `10.111.222.3/32`, with no route and only Cordon itself inside, which shows the number Android gives the next network. The scout is closed as soon as the tunnel is built. If the phone loses its own network while the tunnel is up, the tunnel is built again the same way. With a network of its own, nothing is declared, and Android describes that network as usual.
+
 On the computer, the core runs an IP stack in the program itself and turns what the phone opens into ordinary sockets:
 
 - A **TCP connection** to an address becomes a TCP connection from the computer to that address.

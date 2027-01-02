@@ -10,7 +10,7 @@
     <string name="waiting_body">The cable is plugged in. Open Cordon on the computer.</string>
     <string name="sharing_title">Using your computer\'s Internet</string>
     <string name="sharing_body">Everything goes through the cable. Unplug it and your phone goes back to its own network.</string>
-    <string name="sharing_offline">If an app says it is offline, turn mobile data on. It still uses the cable.</string>
+    <string name="sharing_offline">If an app still says it is offline, it wants to see Wi-Fi or mobile data. Turning mobile data on is enough: the traffic stays on the cable.</string>
 
     <string name="start">Use the computer\'s Internet</string>
     <string name="stop">Stop</string>
@@ -39,6 +39,19 @@
     <string name="notification_title">Using your computer\'s Internet</string>
     <string name="notification_waiting">Waiting for the computer</string>
     <string name="notification_text">Through the cable</string>
+    <string name="notification_lost">Connection lost</string>
+    <string name="notification_lost_text">Getting it back…</string>
+    <!-- The chip in the status bar on Android 16 and later: seven letters at most. -->
+    <string name="chip_online">Online</string>
+    <string name="chip_lost">Lost</string>
+    <string name="chip_waiting">Waiting</string>
+    <string name="lost_channel">Lost connection</string>
+    <string name="lost_title">Your phone lost the computer\'s Internet</string>
+    <string name="lost_text">Cordon is getting it back. Check the cable, or Cordon on the computer.</string>
+    <string name="back_title">Back online</string>
+    <string name="back_text">Your phone uses the computer\'s Internet again.</string>
+    <string name="unplugged_title">Cable unplugged</string>
+    <string name="unplugged_text">Your phone no longer uses the computer\'s Internet.</string>
 
     <string name="bytes">%1$d B</string>
     <string name="kilobytes">%1$.0f kB</string>
