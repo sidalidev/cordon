@@ -38,6 +38,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let status = StatusItemController(model: model)
         statusItem = status
         notifier.start()
+        status.notificationsOff = { [weak notifier] in notifier?.off ?? false }
+        status.onOpen = { [weak notifier] in notifier?.refreshPermission() }
         // A newer version waits for the last phone to be unplugged (Updater.phonesLeft).
         model.onChange = { [weak status, weak model, weak notifier] in
             status?.refresh()

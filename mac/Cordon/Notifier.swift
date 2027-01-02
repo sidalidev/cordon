@@ -12,6 +12,10 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     /// Debug builds print what they would say instead of saying it (mac/tools/e2e-menu.sh).
     var debugOutput: ((String) -> Void)?
 
+    /// macOS keeps Cordon's notifications off: the user said no, or the question went away
+    /// unanswered. The menu then offers to turn them on in System Settings.
+    private(set) var off = false
+
     /// Phones that shared since they were plugged in.
     private var shared: Set<String> = []
     /// Phones whose loss was announced, and whose return will be.
@@ -23,6 +27,15 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
 
     func start() {
         center?.delegate = self
+        refreshPermission()
+    }
+
+    /// Reads again whether macOS lets Cordon show notifications.
+    func refreshPermission() {
+        center?.getNotificationSettings { settings in
+            let status = settings.authorizationStatus
+            Task { @MainActor in self.off = status == .denied }
+        }
     }
 
     /// Called after every change of the phones.
@@ -82,7 +95,9 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         let request = UNNotificationRequest(identifier: Self.id(key), content: content, trigger: nil)
         Task {
             // Asked the first time there is something to say, not at launch.
-            guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return }
+            let allowed = (try? await center.requestAuthorization(options: [.alert, .sound])) == true
+            refreshPermission()
+            guard allowed else { return }
             try? await center.add(request)
         }
     }

@@ -61,6 +61,15 @@
             android:name=".AboutActivity"
             android:exported="false" />
 
+        <!-- After an update, the cable that is still plugged in is taken back (Updated.kt). -->
+        <receiver
+            android:name=".Updated"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Lint expects an exact alarm permission with this service type. Android also accepts it
              from the app the user allowed to carry the phone's traffic, which is the case here:
              the service only starts once that request is answered (LinkService.start). -->

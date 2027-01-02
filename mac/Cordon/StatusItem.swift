@@ -7,6 +7,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let model: AppModel
     private let menu = NSMenu()
+    /// Whether macOS keeps Cordon's notifications off (Notifier.off).
+    var notificationsOff: () -> Bool = { false }
+    /// Called as the menu opens.
+    var onOpen: (() -> Void)?
 
     init(model: AppModel) {
         self.model = model
@@ -61,11 +65,16 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         let login = action("Open at Login", #selector(toggleLogin))
         login.state = LoginItem.isOn ? .on : .off
         menu.addItem(login)
+        if notificationsOff() { menu.addItem(action("Turn On Notifications…", #selector(openNotificationSettings))) }
         menu.addItem(.separator())
         addUpdateItems()
         menu.addItem(action("About Cordon", #selector(about)))
         menu.addItem(.separator())
         menu.addItem(action("Quit Cordon", #selector(quit), key: "q"))
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        onOpen?()
     }
 
     /// The menu showed which version an update brought: it is not said again.
@@ -145,6 +154,12 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     @objc private func toggleLogin() { LoginItem.set(!LoginItem.isOn) }
+
+    /// System Settings, at Cordon's notifications.
+    @objc private func openNotificationSettings() {
+        let id = Bundle.main.bundleIdentifier ?? "dev.sidali.cordon"
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(id)") { NSWorkspace.shared.open(url) }
+    }
     @objc private func offerUpdate() { Updater.shared.offer() }
     @objc private func checkForUpdates() { Updater.shared.check(manual: true) }
     @objc private func toggleAutomaticUpdates() { Updater.shared.automatic.toggle() }
