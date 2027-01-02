@@ -64,6 +64,11 @@ class LinkService : VpnService() {
 
     private val lostAlert = Runnable { alertLost() }
 
+    /** Until when the notification says "Back online", after a loss the user was told of. */
+    private var backUntil = 0L
+
+    private val settle = Runnable { if (Link.state.value == Link.State.Sharing) notifyState(Link.State.Sharing) }
+
     override fun onCreate() {
         super.onCreate()
         val filter = IntentFilter(UsbManager.ACTION_USB_ACCESSORY_DETACHED)
@@ -189,9 +194,11 @@ class LinkService : VpnService() {
         session = null
         Link.state.value = state
         main.removeCallbacks(lostAlert)
+        main.removeCallbacks(settle)
+        backUntil = 0L
         val notifications = getSystemService(NotificationManager::class.java)
         notifications.cancel(NOTICE_LOST)
-        if (unplugged && shared) notifications.notify(NOTICE, notice(R.string.unplugged_title, R.string.unplugged_text))
+        if (unplugged && shared) notifications.notify(NOTICE, notice(R.string.unplugged_title, R.string.unplugged_text, COLOR_WAITING))
         shared = false
         alerted = false
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -217,11 +224,15 @@ class LinkService : VpnService() {
                 shared = true
                 main.removeCallbacks(lostAlert)
                 notifications.cancel(NOTICE_LOST)
+                notifications.cancel(NOTICE)
+                // Said by the notification that stays, turned green: a second one would have
+                // Android bundle the two under a summary of its own colour.
                 if (alerted) {
                     alerted = false
-                    notifications.notify(NOTICE, notice(R.string.back_title, R.string.back_text))
-                } else {
-                    notifications.cancel(NOTICE)
+                    backUntil = SystemClock.elapsedRealtime() + NOTICE_MS
+                    notifications.notify(NOTIFICATION, notification(state))
+                    main.removeCallbacks(settle)
+                    main.postDelayed(settle, NOTICE_MS)
                 }
             }
             // A short wait goes unsaid: the tunnel starting over after a cable error takes a second.
@@ -238,6 +249,7 @@ class LinkService : VpnService() {
         notifications.notify(
             NOTICE_LOST,
             Notification.Builder(this, CHANNEL_LOST)
+                .setColor(COLOR_LOST)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(getString(R.string.lost_title))
                 .setContentText(getString(R.string.lost_text))
@@ -250,8 +262,9 @@ class LinkService : VpnService() {
     }
 
     /** A word that goes away by itself, without a sound. */
-    private fun notice(title: Int, text: Int): Notification =
+    private fun notice(title: Int, text: Int, color: Int): Notification =
         Notification.Builder(this, CHANNEL)
+            .setColor(color)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(title))
             .setContentText(getString(text))
@@ -268,11 +281,18 @@ class LinkService : VpnService() {
         val stop = PendingIntent.getService(this, 1, Intent(this, LinkService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
         val sharing = state is Link.State.Sharing
         val (title, text, chip) = when {
+            sharing && SystemClock.elapsedRealtime() < backUntil -> Triple(R.string.back_title, R.string.back_text, R.string.chip_online)
             sharing -> Triple(R.string.notification_title, R.string.notification_text, R.string.chip_online)
             shared -> Triple(R.string.notification_lost, R.string.notification_lost_text, R.string.chip_lost)
             else -> Triple(R.string.notification_waiting, R.string.notification_text, R.string.chip_waiting)
         }
-        val builder = Notification.Builder(this, CHANNEL)
+        // The state in a glance: green online, red lost, amber while the computer has not answered yet.
+        val color = when {
+            sharing -> COLOR_ONLINE
+            shared -> COLOR_LOST
+            else -> COLOR_WAITING
+        }
+        val builder = Notification.Builder(this, CHANNEL).setColor(color)
         // Android 16 and later keep it in the status bar, as a chip that says whether the phone is online.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
             builder.setShortCriticalText(getString(chip))
@@ -566,11 +586,15 @@ class LinkService : VpnService() {
         private const val NOTIFICATION = 1
         /** The connection lost, on [CHANNEL_LOST]. */
         private const val NOTICE_LOST = 2
-        /** Back online, or unplugged: on [CHANNEL], silent, gone after [NOTICE_MS]. */
+        /** Unplugged: on [CHANNEL], silent, gone after [NOTICE_MS]. */
         private const val NOTICE = 3
         private const val NOTICE_MS = 8_000L
         /** How long the phone goes without the computer before the user is told. */
         private const val LOST_ALERT_MS = 10_000L
+        /** The notifications' colors, those of the app's states (Tokens.kt, light theme). */
+        private const val COLOR_ONLINE = 0xFF17803F.toInt()
+        private const val COLOR_LOST = 0xFFB3261E.toInt()
+        private const val COLOR_WAITING = 0xFF8A5100.toInt()
         /** Notification.EXTRA_REQUEST_PROMOTED_ONGOING, not in the SDK this app builds with. */
         private const val EXTRA_REQUEST_PROMOTED_ONGOING = "android.requestPromotedOngoing"
 

@@ -25,7 +25,7 @@ Audit status: internal review only ([docs/security](docs/security)), no external
 
 - **Plug and it works.** The Mac app lives in the menu bar. The first time a phone is plugged in, it asks once whether to share with it. After that the cable is enough, also after a restart: Cordon opens at login.
 - **Airplane mode is fine.** Apps are told the phone is online, with neither Wi-Fi nor mobile data on: no radio needed.
-- **You know it works.** The Mac says when a phone is online through it. On the phone, a chip in the status bar reads Online (Android 16 and later). If the connection is lost for more than ten seconds, both say so, and say when it is back.
+- **You know it works.** The Mac says when a phone is online through it. On the phone, the notification is green while it is online, red when the connection is lost, and a chip in the status bar reads Online (Android 16 and later). If the connection is lost for more than ten seconds, both say so, and say when it is back.
 - **Unplug and it stops.** The phone drops the tunnel when the cable goes, and within 6 seconds when the Mac sleeps, quits Cordon or stops answering. It is never left without a network.
 - **The whole phone.** Every app uses the Mac's connection, and names are looked up by the Mac's own resolver. IPv6 too, when the Mac has it.
 - **A Stop button at hand.** On the phone, in the notification while it shares, in the app, and as a tile in Quick Settings. On the Mac, a switch per phone in the menu.

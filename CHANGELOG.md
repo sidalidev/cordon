@@ -2,6 +2,24 @@
 
 What changed for the people who use Cordon. The technical history is in the commits.
 
+## 0.1.5
+
+**Improved**
+
+- The phone's notification takes the colour of the connection: green while the phone uses the computer's Internet, red when it lost it, amber while the computer has not answered yet.
+- After a loss, the same notification says "Back online" in green for a few seconds, instead of a second notification that Android bundled with the first.
+- Nothing changes in the Mac app: its 0.1.5 only keeps the same number as the phone's.
+
+**Known issues**
+
+- An app that wants to see Wi-Fi or mobile data itself, not just a network, still says it is offline without them. Turning mobile data on satisfies it, and the traffic stays on the cable.
+- Without Wi-Fi on the phone, Android counts the cable as a metered connection: apps set to save mobile data hold back, and updates set to wait for Wi-Fi wait.
+- A cable that loses transfers makes the tunnel start over each time. Cordon always comes back, but the connections of the phone are cut each time.
+- While Cordon shares, another VPN app on the phone is disconnected: Android runs one at a time.
+- `ping` does not answer through the cable.
+- With USB debugging on, `adb` stops answering while the phone is in accessory mode.
+- Apple silicon Macs only for now.
+
 ## 0.1.4
 
 **Improved**
